@@ -6,9 +6,19 @@
 
 当前版本：**v3.1**（代码目录仍叫 `ck_assistant_v3.0`，沿用旧路径，免得桌面快捷方式和 bat 失效）。
 
-![世界书面板](ck_assistant_v3.0/docs/lorebook-dialog.png)
+![主界面](ck_assistant_v3.0/docs/main-window.png)
 
-> 上图：v3.1 的世界书面板（列表 / JSON 编辑器 / 启用勾选 / AI 编书 / 新增的联网查梗）。
+> 主界面：贴聊天记录 → 开始分析。结果区可以滚动，回复按风格分色，右下角可拉伸窗口。
+
+![分析结果](ck_assistant_v3.0/docs/main-window-result.png)
+
+> 分析结果：局势判断 / 好感度 / 危险等级 / 最佳动作 / 三种回法（各带一句"对方会怎么回"的预测）。
+
+<p>
+<img src="ck_assistant_v3.0/docs/settings-dialog.png" width="70%" alt="设置页">
+</p>
+
+> 设置页：API 配置 / 个人风格克隆 / 外观 / 高级 / 会话与角色。
 
 ## 它能做什么
 
@@ -121,6 +131,7 @@ ck_assistant_v1.0/     ┘
 - **`main.py` 三处收拾**：日志固定写到脚本同目录（原来跟着 cwd 跑）；重写任务在主线程先取好会话/心情（原来子线程里读 `QWidget`）；全局热键的退出改为 `app.quit()` + 2 秒看门狗，不再在 keyboard 线程里 `sys.exit()`。
 - **首次启动脚本失败即停**：依赖装不上直接 `exit /b 1`，并加官方源重试，不再带着 ImportError 硬启动。
 - **加了自检脚本**：`python tests/smoke.py`，30 项不联网检查，改完代码跑一遍就知道有没有砸东西。
+- **界面重做**：新增 `theme.py`（一套颜色令牌 + 全局 QSS），主窗口和三张贴图对话框统一成深色中性 + 单一蓝色强调；去掉满屏 emoji 与七种荧光色，结果区改成可滚动（回复多了不再互相压叠），两行回复按钮不再被裁字，下拉框箭头换成自绘图标。截图脚本 `python tests/screenshots.py` 可重新生成 `docs/` 里的图。
 
 ### v3.1（2026-11-24）
 

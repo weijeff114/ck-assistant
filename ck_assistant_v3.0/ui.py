@@ -18,6 +18,7 @@ from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinear
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
                     clear_history, clear_context, extract_style_from_sample)
 from ui_worker import Worker
+from theme import APP_QSS
 
 class BackgroundFrame(QFrame):
     def __init__(self, parent=None):
@@ -42,40 +43,44 @@ class BackgroundFrame(QFrame):
                 painter.fillRect(rect, QColor(15, 15, 20, 210))
             else: self.draw_gradient(painter, rect)
         else: self.draw_gradient(painter, rect)
-        painter.setPen(QColor(0, 200, 120, 40))
+        painter.setPen(QColor(255, 255, 255, 16))
         painter.drawRoundedRect(rect, 24, 24)
     def draw_gradient(self, painter, rect):
-        gradient = QLinearGradient(0, 0, self.width(), self.height())
-        gradient.setColorAt(0, QColor(28, 28, 38, 250))
-        gradient.setColorAt(1, QColor(18, 18, 24, 250))
+        gradient = QLinearGradient(0, 0, 0, self.height())
+        gradient.setColorAt(0, QColor(24, 28, 37, 252))
+        gradient.setColorAt(1, QColor(16, 19, 25, 252))
         painter.fillRect(rect, gradient)
 
 class ProfileDialog(QDialog):
     def __init__(self, session_name, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"设定对象：{session_name}")
-        self.setFixedSize(400, 200)
-        self.setStyleSheet("background-color: #1e1e24; color: #fff; font-size: 13px; border-radius: 10px;")
+        self.setFixedSize(420, 240)
+        self.setStyleSheet(APP_QSS)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(15)
-        layout.addWidget(QLabel("请简述这个人是谁，以及你们的关系："))
+        layout.setContentsMargins(20, 20, 20, 18)
+        layout.setSpacing(12)
+        tip = QLabel("简述这个人是谁、你们什么关系")
+        tip.setObjectName("muted")
+        layout.addWidget(tip)
         self.profile_input = QTextEdit()
         self.profile_input.setPlaceholderText("例如：女，25岁，女朋友，最近在减肥，情绪敏感；\n或者：男，45岁，直属领导，严肃古板，看重结果。")
         config = load_config()
         current_profile = config.get("session_profiles", {}).get(session_name, "")
         self.profile_input.setText(current_profile)
-        self.profile_input.setStyleSheet("QTextEdit { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #FFF; padding: 8px; }")
         layout.addWidget(self.profile_input)
         btn_layout = QHBoxLayout()
-        btn_save = QPushButton("保存")
-        btn_save.setStyleSheet("background: #00E676; color: #000; padding: 8px; border-radius: 6px; font-weight: bold;")
-        btn_save.clicked.connect(self.save_profile)
+        btn_layout.setSpacing(8)
+        btn_layout.addStretch()
         btn_cancel = QPushButton("取消")
-        btn_cancel.setStyleSheet("background: #333; color: #fff; padding: 8px; border-radius: 6px;")
+        btn_cancel.setObjectName("ghost")
         btn_cancel.clicked.connect(self.reject)
-        btn_layout.addWidget(btn_save)
+        btn_save = QPushButton("保存")
+        btn_save.setObjectName("primary")
+        btn_save.setFixedSize(96, 36)
+        btn_save.clicked.connect(self.save_profile)
         btn_layout.addWidget(btn_cancel)
+        btn_layout.addWidget(btn_save)
         layout.addLayout(btn_layout)
     def save_profile(self):
         self.accept()
@@ -100,81 +105,94 @@ class CfWindow(QWidget):
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMinimumSize(460, 600)
-        self.resize(580, 920)
+        self.resize(600, 940)
         self.setWindowTitle("Cf 聊天助手 v3.1")
+        self.setStyleSheet(APP_QSS)
+
         main_outer_layout = QHBoxLayout(self)
-        main_outer_layout.setContentsMargins(15, 15, 15, 15)
+        main_outer_layout.setContentsMargins(14, 14, 14, 14)
         main_outer_layout.setSpacing(10)
+
         self.container = BackgroundFrame()
-        self.container.setStyleSheet("BackgroundFrame { background: transparent; }")
         shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(40)
-        shadow.setOffset(0, 8)
-        shadow.setColor(QColor(0, 0, 0, 180))
+        shadow.setBlurRadius(36)
+        shadow.setOffset(0, 10)
+        shadow.setColor(QColor(0, 0, 0, 160))
         self.container.setGraphicsEffect(shadow)
+
         self.inner_layout = QVBoxLayout(self.container)
-        self.inner_layout.setContentsMargins(25, 20, 25, 20)
-        self.inner_layout.setSpacing(10)
-        top_bar1 = QHBoxLayout()
-        self.title_bar = QLabel("💬  Cf v3.1")
-        self.title_bar.setStyleSheet("color: #FFFFFF; font-size: 16px; font-weight: bold; background: transparent;")
-        self.session_combo = QComboBox()
+        self.inner_layout.setContentsMargins(22, 18, 22, 16)
+        self.inner_layout.setSpacing(11)
+
         config = load_config()
+
+        # ---------- 第一行：标题 · 会话 · 窗口按钮 ----------
+        top_bar1 = QHBoxLayout()
+        top_bar1.setSpacing(8)
+        self.title_bar = QLabel("Cf 助手")
+        self.title_bar.setObjectName("appTitle")
+        self.session_combo = QComboBox()
         for s in config.get("sessions", ["默认单聊"]):
             self.session_combo.addItem(s)
         self.session_combo.setCurrentText(config.get("current_session", "默认单聊"))
-        self.session_combo.setStyleSheet("QComboBox { background: rgba(255,255,255,0.05); color: #FFD700; border: 1px solid rgba(255,215,0,0.3); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: bold; } QComboBox:hover { background: rgba(255,255,255,0.1); } QComboBox::drop-down { border: none; width: 20px; } QComboBox::down-arrow { image: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #FFD700; margin-right: 5px; }")
+        self.session_combo.setMinimumWidth(104)
         self.session_combo.currentIndexChanged.connect(self.change_session)
-        self.btn_add_session = QPushButton("+")
+        self.btn_add_session = QPushButton("＋")
+        self.btn_add_session.setObjectName("icon")
         self.btn_add_session.setFixedSize(24, 24)
+        self.btn_add_session.setToolTip("新建会话")
         self.btn_add_session.setCursor(Qt.PointingHandCursor)
-        self.btn_add_session.setStyleSheet("QPushButton { background: rgba(255,215,0,0.1); border: 1px solid rgba(255,215,0,0.3); color: #FFD700; font-size: 14px; border-radius: 12px; } QPushButton:hover { background: rgba(255,215,0,0.3); }")
         self.btn_add_session.clicked.connect(self.add_session)
-        self.btn_minimize = QPushButton("➖")
-        self.btn_minimize.setFixedSize(28, 28)
+        self.btn_minimize = QPushButton("－")
+        self.btn_minimize.setObjectName("iconMin")
+        self.btn_minimize.setFixedSize(26, 26)
+        self.btn_minimize.setToolTip("最小化")
         self.btn_minimize.setCursor(Qt.PointingHandCursor)
-        self.btn_minimize.setStyleSheet("QPushButton { background: transparent; border: none; color: #888; font-size: 14px; font-weight: bold; } QPushButton:hover { color: #FFF; background-color: rgba(255,255,255,0.1); border-radius: 14px; }")
         self.btn_minimize.clicked.connect(self.showMinimized)
-        self.btn_close = QPushButton("✖")
-        self.btn_close.setFixedSize(28, 28)
+        self.btn_close = QPushButton("×")
+        self.btn_close.setObjectName("iconClose")
+        self.btn_close.setFixedSize(26, 26)
+        self.btn_close.setToolTip("关闭")
         self.btn_close.setCursor(Qt.PointingHandCursor)
-        self.btn_close.setStyleSheet("QPushButton { background: transparent; border: none; color: #888; font-size: 14px; font-weight: bold; } QPushButton:hover { color: #FFF; background-color: rgba(255,82,82,0.5); border-radius: 14px; }")
         self.btn_close.clicked.connect(self.close)
         top_bar1.addWidget(self.title_bar)
         top_bar1.addStretch()
         top_bar1.addWidget(self.session_combo)
         top_bar1.addWidget(self.btn_add_session)
+        top_bar1.addSpacing(4)
         top_bar1.addWidget(self.btn_minimize)
         top_bar1.addWidget(self.btn_close)
         self.inner_layout.addLayout(top_bar1)
+
+        # ---------- 第二行：模式 · 模型 · 对象设定 · 更多 ----------
         top_bar2 = QHBoxLayout()
+        top_bar2.setSpacing(8)
         self.chat_mode_combo = QComboBox()
         self.chat_mode_combo.addItem("单聊", "single")
         self.chat_mode_combo.addItem("水群", "group")
-        self.chat_mode_combo.setStyleSheet("QComboBox { background: rgba(255,255,255,0.05); color: #00BFFF; border: 1px solid rgba(0,150,255,0.3); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: bold; } QComboBox:hover { background: rgba(255,255,255,0.1); } QComboBox::drop-down { border: none; } QComboBox::down-arrow { image: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #00BFFF; margin-right: 5px; }")
         self.chat_mode_combo.setCurrentIndex(0 if config.get("chat_mode") == "single" else 1)
         self.chat_mode_combo.currentIndexChanged.connect(self.change_chat_mode)
         self.provider_combo = QComboBox()
-        self.provider_combo.setStyleSheet("QComboBox { background: rgba(255,255,255,0.05); color: #00E676; border: 1px solid rgba(0,200,120,0.3); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: bold; } QComboBox:hover { background: rgba(255,255,255,0.1); } QComboBox::drop-down { border: none; } QComboBox::down-arrow { image: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #00E676; margin-right: 5px; }")
+        self.provider_combo.setMinimumWidth(120)
         self.provider_combo.currentIndexChanged.connect(self.change_provider)
-        self.btn_profile = QPushButton("👤 对象设定")
+        self.btn_profile = QPushButton("对象设定")
+        self.btn_profile.setObjectName("chip")
         self.btn_profile.setFixedHeight(26)
         self.btn_profile.setCursor(Qt.PointingHandCursor)
-        self.btn_profile.setStyleSheet("QPushButton { background: rgba(0,191,255,0.1); border: 1px solid rgba(0,191,255,0.3); color: #00BFFF; font-size: 12px; font-weight: bold; border-radius: 8px; padding: 0 10px; } QPushButton:hover { background: rgba(0,191,255,0.3); }")
         self.btn_profile.clicked.connect(self.edit_profile)
         self.btn_more = QPushButton("⋯")
-        self.btn_more.setFixedSize(28, 28)
+        self.btn_more.setObjectName("icon")
+        self.btn_more.setFixedSize(26, 26)
         self.btn_more.setCursor(Qt.PointingHandCursor)
-        self.btn_more.setStyleSheet("QPushButton { background: transparent; border: none; color: #AAA; font-size: 18px; font-weight: bold; } QPushButton:hover { color: #FFF; background-color: rgba(255,255,255,0.1); border-radius: 14px; }")
+
         more_menu = QMenu(self)
-        more_menu.setStyleSheet("QMenu { background-color: #26262e; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 5px; } QMenu::item { padding: 8px 20px; border-radius: 4px; } QMenu::item:selected { background-color: #00E676; color: #000; }")
-        action_history = QAction("📜 历史记录", self)
+        action_history = QAction("历史记录", self)
         action_history.triggered.connect(self.toggle_history)
-        action_help = QAction("❓ 帮助与排错", self)
+        action_help = QAction("帮助与排错", self)
         action_help.triggered.connect(self.open_help)
-        action_settings = QAction("⚙️ 设置", self)
+        action_settings = QAction("设置", self)
         action_settings.triggered.connect(self.open_settings)
-        action_clear_context = QAction("🧠 清空当前记忆", self)
+        action_clear_context = QAction("清空当前记忆", self)
         action_clear_context.triggered.connect(self.clear_memory)
         more_menu.addAction(action_history)
         more_menu.addAction(action_clear_context)
@@ -182,181 +200,193 @@ class CfWindow(QWidget):
         more_menu.addAction(action_help)
         more_menu.addAction(action_settings)
         self.btn_more.setMenu(more_menu)
+
         top_bar2.addWidget(self.chat_mode_combo)
         top_bar2.addWidget(self.provider_combo)
         top_bar2.addWidget(self.btn_profile)
         top_bar2.addStretch()
         top_bar2.addWidget(self.btn_more)
         self.inner_layout.addLayout(top_bar2)
+
         line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setStyleSheet("background-color: rgba(255,255,255,0.06); max-height: 1px;")
+        line.setObjectName("divider")
+        line.setFixedHeight(1)
         self.inner_layout.addWidget(line)
+
+        # ---------- 截图预览 ----------
         self.image_preview = QLabel()
+        self.image_preview.setObjectName("imagePreview")
         self.image_preview.setAlignment(Qt.AlignCenter)
         self.image_preview.setVisible(False)
-        self.image_preview.setStyleSheet("QLabel { background: rgba(0,0,0,0.4); border-radius: 12px; border: 1px dashed rgba(0,200,120,0.6); }")
-        self.image_preview.setFixedHeight(120)
+        self.image_preview.setFixedHeight(118)
         self.inner_layout.addWidget(self.image_preview)
-        self.btn_clear_image = QPushButton("❌ 移除图片")
+
+        self.btn_clear_image = QPushButton("移除图片")
+        self.btn_clear_image.setObjectName("danger")
         self.btn_clear_image.setVisible(False)
         self.btn_clear_image.setCursor(Qt.PointingHandCursor)
-        self.btn_clear_image.setStyleSheet("QPushButton { background: rgba(255,82,82,0.15); color: #FF5252; border: 1px solid rgba(255,82,82,0.4); border-radius: 6px; padding: 6px; font-size: 11px; } QPushButton:hover { background: rgba(255,82,82,0.3); }")
         self.btn_clear_image.clicked.connect(self.clear_image)
-        self.inner_layout.addWidget(self.btn_clear_image)
-        
+        self.inner_layout.addWidget(self.btn_clear_image, 0, Qt.AlignRight)
+
+        # ---------- 心情 · 前情提要 ----------
         mood_layout = QHBoxLayout()
+        mood_layout.setSpacing(8)
         self.mood_combo = QComboBox()
         self.mood_combo.setEditable(True)
         self.mood_combo.addItems(["平静", "开心", "烦躁", "委屈", "高冷", "敷衍", "发疯"])
-        self.mood_combo.setStyleSheet("QComboBox { background: rgba(255,255,255,0.05); color: #FFD700; border: 1px solid rgba(255,215,0,0.3); border-radius: 8px; padding: 4px 10px; font-size: 12px; } QComboBox::drop-down { border: none; }")
-        mood_label = QLabel("🎭 心情:")
-        mood_label.setStyleSheet("color: #aaa; font-size: 12px;")
-        self.btn_background = QPushButton("📖 前情提要")
+        mood_label = QLabel("心情")
+        mood_label.setObjectName("muted")
+        self.btn_background = QPushButton("前情提要")
+        self.btn_background.setObjectName("chip")
         self.btn_background.setCursor(Qt.PointingHandCursor)
-        self.btn_background.setStyleSheet("QPushButton { background: rgba(0,191,255,0.1); border: 1px solid rgba(0,191,255,0.3); color: #00BFFF; font-size: 12px; font-weight: bold; border-radius: 8px; padding: 5px 10px; } QPushButton:hover { background: rgba(0,191,255,0.3); }")
+        self.btn_background.setToolTip("补充你们的背景关系，分析会更准")
         self.btn_background.clicked.connect(self.edit_background)
         mood_layout.addWidget(mood_label)
         mood_layout.addWidget(self.mood_combo, stretch=1)
         mood_layout.addWidget(self.btn_background)
         self.inner_layout.addLayout(mood_layout)
 
-
-        # ============ 【待办功能工具行】世界书 · 联网查梗 · 情景模拟 · 流式输出 ============
+        # ---------- 工具行：世界书 · 联网查梗 · 情景 ----------
         tool_layout = QHBoxLayout()
-        self.tool_label = QLabel("🧰 工具:")
-        tool_layout.addWidget(self.tool_label)
+        tool_layout.setSpacing(8)
 
-        # 世界书（当前选中 + 管理按钮）
         try:
             from engine import list_lorebooks
             self.lorebook_combo = QComboBox()
-            self.lorebook_combo.addItem("📚 不用世界书")
+            self.lorebook_combo.addItem("不用世界书")
             for bn in list_lorebooks():
                 self.lorebook_combo.addItem(bn)
         except Exception:
             self.lorebook_combo = QComboBox()
-            self.lorebook_combo.addItem("📚 不用世界书")
-        self.lorebook_combo.setStyleSheet(
-            "QComboBox { background: rgba(230,180,50,0.08); color: #E6B432; border: 1px solid rgba(230,180,50,0.3); "
-            "border-radius: 8px; padding: 4px 10px; font-size: 12px; } QComboBox::drop-down { border: none; }"
-        )
+            self.lorebook_combo.addItem("不用世界书")
+        self.lorebook_combo.setToolTip("选择一本世界书作为背景设定")
         tool_layout.addWidget(self.lorebook_combo)
 
-        self.btn_manage_lorebook = QPushButton("📚 管理")
+        self.btn_manage_lorebook = QPushButton("管理")
+        self.btn_manage_lorebook.setObjectName("chip")
         self.btn_manage_lorebook.setCursor(Qt.PointingHandCursor)
-        self.btn_manage_lorebook.setStyleSheet(
-            "QPushButton { background: rgba(230,180,50,0.1); color: #E6B432; border: 1px solid rgba(230,180,50,0.3); "
-            "border-radius: 8px; padding: 4px 10px; font-size: 12px; } QPushButton:hover { background: rgba(230,180,50,0.25); }"
-        )
         self.btn_manage_lorebook.clicked.connect(self.manage_lorebooks)
         tool_layout.addWidget(self.btn_manage_lorebook)
 
-        # 联网查梗开关
-        self.search_check = QCheckBox("🔍 联网查梗")
-        self.search_check.setStyleSheet("QCheckBox { color: #00BFFF; font-size: 12px; }")
+        self.search_check = QCheckBox("联网查梗")
+        self.search_check.setToolTip("分析前先上网查一下聊天里出现的梗")
         tool_layout.addWidget(self.search_check)
 
-        # 情景模拟下拉
-        tool_layout.addWidget(QLabel("🎬 情景:"))
         self.scenario_combo = QComboBox()
         try:
             from engine import known_scenarios
-            self.scenario_combo.addItem("关闭")
+            self.scenario_combo.addItem("无情景")
             for sc in known_scenarios():
                 self.scenario_combo.addItem(sc)
         except Exception:
-            self.scenario_combo.addItem("关闭")
-        self.scenario_combo.setStyleSheet(
-            "QComboBox { background: rgba(255,193,7,0.08); color: #FFC107; border: 1px solid rgba(255,193,7,0.3); "
-            "border-radius: 8px; padding: 4px 10px; font-size: 12px; } QComboBox::drop-down { border: none; }"
-        )
+            self.scenario_combo.addItem("无情景")
+        self.scenario_combo.setToolTip("按某种场景给建议，比如初次聊天、道歉")
         tool_layout.addWidget(self.scenario_combo)
-
-        # 流式输出：当前界面是「一次性出三个选项按钮」，没有增量渲染的位置，
-        # 所以不提供这个开关（engine.stream_reply 留给以后做对话式界面时用）。
-
         tool_layout.addStretch()
         self.inner_layout.addLayout(tool_layout)
 
+        # ---------- 输入 ----------
         self.input_box = QTextEdit()
-        self.input_box.setPlaceholderText("📋 在此粘贴或输入聊天记录...\n(输入框为空时，按快捷键会直接读取剪贴板)")
-        self.input_box.setMinimumHeight(config.get("input_height", 120))
-        self.input_box.setStyleSheet("QTextEdit { background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; color: #FFF; padding: 12px; font-size: 13px; font-family: 'Microsoft YaHei'; } QTextEdit:focus { border: 1px solid #00E676; background: rgba(0,0,0,0.3); }")
+        self.input_box.setPlaceholderText("把聊天记录贴在这里，或复制到剪贴板后按 Ctrl+Shift+J")
+        self.input_box.setMinimumHeight(config.get("input_height", 118))
+        self.input_box.setMaximumHeight(210)
         self.inner_layout.addWidget(self.input_box)
-        self.btn_analyze = QPushButton("🚀 开始分析")
+
+        self.btn_analyze = QPushButton("开始分析")
+        self.btn_analyze.setObjectName("primary")
         self.btn_analyze.setCursor(Qt.PointingHandCursor)
-        self.btn_analyze.setStyleSheet("QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(0, 230, 118, 0.8), stop:1 rgba(0, 191, 255, 0.8)); color: #000; border: none; border-radius: 10px; padding: 12px; font-size: 15px; font-weight: bold; } QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(0, 230, 118, 1), stop:1 rgba(0, 191, 255, 1)); } QPushButton:pressed { background: rgba(0, 200, 120, 0.5); }")
         self.btn_analyze.clicked.connect(self.analyze_requested.emit)
         self.inner_layout.addWidget(self.btn_analyze)
+
         line2 = QFrame()
-        line2.setFrameShape(QFrame.HLine)
-        line2.setStyleSheet("background-color: rgba(255,255,255,0.06); max-height: 1px;")
+        line2.setObjectName("divider")
+        line2.setFixedHeight(1)
         self.inner_layout.addWidget(line2)
+
+        # ---------- 结果区 ----------
         self.label_content = QLabel()
         self.label_content.setWordWrap(True)
         self.label_content.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.label_content.setStyleSheet("color: #E0E0E0; background: transparent;")
-        self.label_content.setText("<div style='font-family: \"Microsoft YaHei\", sans-serif; color: #AAA; font-size: 13px; text-align: center; margin-top: 20px;'><p style='font-size: 40px; margin-bottom: 15px;'>👋</p><p style='font-size: 16px; color: #FFF; font-weight: bold;'>Cf 助手 v3.1 已就绪</p><p style='font-size: 12px; margin-top: 5px;'>支持心情注入、前情提要、截图分析</p></div>")
-        self.inner_layout.addWidget(self.label_content)
+        self.label_content.setObjectName("muted")
+        self.label_content.setText(
+            "<div style='text-align: center; padding: 28px 0;'>"
+            "<p style='font-size: 15px; color: #E6E9EF; font-weight: 600; margin-bottom: 6px;'>准备好了</p>"
+            "<p style='font-size: 12px; color: #8A92A3;'>贴一段聊天记录，我给你三个回法</p>"
+            "</div>"
+        )
+        # 结果区做成可滚动，回复多了也不会把窗口撑破
+        self.result_scroll = QScrollArea()
+        self.result_scroll.setObjectName("resultScroll")
+        self.result_scroll.setWidgetResizable(True)
+        self.result_scroll.setFrameShape(QFrame.NoFrame)
+        self.result_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.result_widget = QWidget()
+        self.result_layout = QVBoxLayout(self.result_widget)
+        self.result_layout.setContentsMargins(0, 0, 4, 0)
+        self.result_layout.setSpacing(10)
+
+        self.result_layout.addWidget(self.label_content)
+
         self.persona_label = QLabel()
         self.persona_label.setWordWrap(True)
         self.persona_label.setVisible(False)
-        self.persona_label.setStyleSheet("color: #FFD700; font-size: 12px; background: rgba(255, 215, 0, 0.05); border: 1px solid rgba(255, 215, 0, 0.2); border-radius: 8px; padding: 10px; margin-top: 5px;")
-        self.inner_layout.addWidget(self.persona_label)
+        self.persona_label.setObjectName("card")
+        self.result_layout.addWidget(self.persona_label)
+
         self.advice_label = QLabel()
         self.advice_label.setWordWrap(True)
         self.advice_label.setVisible(False)
-        self.advice_label.setStyleSheet("color: #00BFFF; font-size: 13px; background: rgba(0, 191, 255, 0.08); border: 1px solid rgba(0, 191, 255, 0.3); border-radius: 8px; padding: 10px; margin-top: 5px; font-weight: bold;")
-        self.inner_layout.addWidget(self.advice_label)
-        
-        self.replies_container_layout = QVBoxLayout()
-        self.replies_container_layout.setSpacing(10)
-        self.inner_layout.addLayout(self.replies_container_layout)
+        self.advice_label.setObjectName("advice")
+        self.result_layout.addWidget(self.advice_label)
 
-        self.btn_regen_all = QPushButton("🔄 全都重新生成")
+        self.replies_container_layout = QVBoxLayout()
+        self.replies_container_layout.setSpacing(8)
+        self.result_layout.addLayout(self.replies_container_layout)
+
+        self.btn_regen_all = QPushButton("全部重新生成")
+        self.btn_regen_all.setObjectName("chip")
         self.btn_regen_all.setVisible(False)
         self.btn_regen_all.setCursor(Qt.PointingHandCursor)
-        self.btn_regen_all.setStyleSheet("QPushButton { background: rgba(255,193,7,0.1); border: 1px solid rgba(255,193,7,0.4); color: #FFC107; border-radius: 8px; padding: 10px; font-weight: bold; } QPushButton:hover { background: rgba(255,193,7,0.25); }")
         self.btn_regen_all.clicked.connect(self.on_regenerate_all)
-        self.inner_layout.addWidget(self.btn_regen_all)
+        self.result_layout.addWidget(self.btn_regen_all)
+        self.result_layout.addStretch()
 
-        self.inner_layout.addStretch()
+        self.result_scroll.setWidget(self.result_widget)
+        self.inner_layout.addWidget(self.result_scroll, stretch=1)
+
+        # ---------- 底部 ----------
         bottom_bar = QHBoxLayout()
-        self.hint_label = QLabel("按 Esc 关闭 | 按住窗口拖动 | 右下角拉伸")
-        self.hint_label.setStyleSheet("color: #555; font-size: 10px; background: transparent;")
+        self.hint_label = QLabel("Esc 关闭 · 拖动窗口移动 · 右下角拉伸")
+        self.hint_label.setObjectName("faint")
         bottom_bar.addWidget(self.hint_label)
         bottom_bar.addStretch()
         self.sizegrip = QSizeGrip(self)
-        self.sizegrip.setStyleSheet("QSizeGrip { background-color: rgba(0, 200, 120, 0.3); border-radius: 3px; width: 12px; height: 12px; } QSizeGrip:hover { background-color: rgba(0, 200, 120, 0.7); }")
+        self.sizegrip.setFixedSize(12, 12)
         bottom_bar.addWidget(self.sizegrip, 0, Qt.AlignBottom | Qt.AlignRight)
         self.inner_layout.addLayout(bottom_bar)
+
         main_outer_layout.addWidget(self.container, stretch=1)
+
+        # ---------- 历史记录侧栏 ----------
         self.history_panel = QFrame()
+        self.history_panel.setObjectName("panel")
         self.history_panel.setVisible(False)
-        self.history_panel.setFixedWidth(220)
-        self.history_panel.setStyleSheet("QFrame { background: rgba(20, 20, 25, 0.95); border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.05); }")
+        self.history_panel.setFixedWidth(232)
         history_layout = QVBoxLayout(self.history_panel)
-        history_layout.setContentsMargins(15, 15, 15, 15)
-        self.title_his = QLabel("📜 历史记录")
-        self.title_his.setStyleSheet("color: #FFF; font-size: 14px; font-weight: bold; padding-bottom: 5px; border-bottom: 1px solid #333;")
+        history_layout.setContentsMargins(14, 14, 14, 14)
+        history_layout.setSpacing(10)
+        self.title_his = QLabel("历史记录")
+        self.title_his.setObjectName("panelTitle")
         history_layout.addWidget(self.title_his)
         self.history_list = QListWidget()
-        self.history_list.setStyleSheet("""
-            QListWidget { background: transparent; border: none; color: #CCC; font-size: 12px; }
-            QListWidget::item { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.03); border-radius: 6px; }
-            QListWidget::item:hover { background: rgba(255,255,255,0.05); }
-            QListWidget::item:selected { background: rgba(0, 200, 120, 0.2); color: #00E676; }
-            QScrollBar:vertical { border: none; background: transparent; width: 4px; }
-            QScrollBar::handle:vertical { background: rgba(255,255,255,0.1); border-radius: 2px; }
-        """)
         self.history_list.itemClicked.connect(self.load_history_item)
         history_layout.addWidget(self.history_list)
-        btn_clear_hist = QPushButton("🗑️ 清空历史")
-        btn_clear_hist.setStyleSheet("QPushButton { background: rgba(255,82,82,0.08); color: #FF5252; border: 1px solid rgba(255,82,82,0.2); border-radius: 8px; padding: 8px; font-size: 12px; } QPushButton:hover { background: rgba(255,82,82,0.2); }")
+        btn_clear_hist = QPushButton("清空历史")
+        btn_clear_hist.setObjectName("danger")
         btn_clear_hist.clicked.connect(self.clear_all_history)
         history_layout.addWidget(btn_clear_hist)
         main_outer_layout.addWidget(self.history_panel)
+
         self.apply_background(config.get("background_image", ""))
         self.refresh_provider_combo()
 
@@ -427,7 +457,7 @@ class CfWindow(QWidget):
         config = load_config()
         config["current_provider"] = self.provider_combo.currentText()
         save_config(config)
-        self.show_status(f"✅ 已切换 API 配置：{config['current_provider']}")
+        self.show_status(f"已切换 API 配置：{config['current_provider']}")
     def edit_profile(self):
         session_name = self.session_combo.currentText()
         dialog = ProfileDialog(session_name, self)
@@ -436,7 +466,7 @@ class CfWindow(QWidget):
             config = load_config()
             config.setdefault("session_profiles", {})[session_name] = profile_text
             save_config(config)
-            self.show_status(f"✅ 已更新【{session_name}】的对象简介")
+            self.show_status(f"已更新【{session_name}】的对象简介")
     def edit_background(self):
         session_name = self.session_combo.currentText()
         config = load_config()
@@ -444,26 +474,31 @@ class CfWindow(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle(f"编辑【{session_name}】的前情提要")
         dialog.setFixedSize(450, 300)
-        dialog.setStyleSheet("background-color: #1e1e24; color: #fff; font-size: 13px;")
+        dialog.setStyleSheet(APP_QSS)
         layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setContentsMargins(20, 20, 20, 18)
         layout.setSpacing(10)
-        layout.addWidget(QLabel("在此简述之前发生过的相关事件："))
+        tip = QLabel("之前发生过、会影响这次对话的事")
+        tip.setObjectName("muted")
+        layout.addWidget(tip)
         bg_input = QTextEdit()
         bg_input.setPlainText(current_bg)
         bg_input.setPlaceholderText("例如：昨天她过生日，我因为加班忘记给她买礼物了。")
-        bg_input.setStyleSheet("QTextEdit { background: rgba(0,0,0,0.2); border: 1px solid #333; border-radius: 8px; color: #FFF; padding: 10px; font-size: 13px; }")
         layout.addWidget(bg_input)
         btn_layout = QHBoxLayout()
-        btn_save = QPushButton("保存背景")
-        btn_save.setStyleSheet("background: #00E676; color: #000; padding: 10px; border-radius: 8px; font-weight: bold;")
+        btn_layout.setSpacing(8)
+        btn_layout.addStretch()
+        btn_save = QPushButton("保存")
+        btn_save.setObjectName("primary")
+        btn_save.setFixedSize(96, 36)
         btn_cancel = QPushButton("取消")
-        btn_cancel.setStyleSheet("background: #333; color: #fff; padding: 10px; border-radius: 8px;")
+        btn_cancel.setObjectName("ghost")
+        btn_cancel.setFixedWidth(72)
         def save_bg():
             text = bg_input.toPlainText().strip()
             config.setdefault("session_backgrounds", {})[session_name] = text
             save_config(config)
-            self.show_status(f"✅ 已保存【{session_name}】的前情提要")
+            self.show_status(f"已保存【{session_name}】的前情提要")
             dialog.accept()
         btn_save.clicked.connect(save_bg)
         btn_cancel.clicked.connect(dialog.reject)
@@ -481,7 +516,7 @@ class CfWindow(QWidget):
         self.image_preview.setPixmap(scaled_pix)
         self.image_preview.setVisible(True)
         self.btn_clear_image.setVisible(True)
-        self.show_status("🖼️ 已读取剪贴板图片")
+        self.show_status("已读取剪贴板图片")
     def clear_image(self):
         self.current_image_base64 = None
         self.image_preview.clear()
@@ -494,7 +529,7 @@ class CfWindow(QWidget):
         save_config(config)
         self.title_his.setText(f"📜 {session_name}")
         if self.is_history_open: self.refresh_history_list()
-        self.show_status(f"✅ 已切换至会话：{session_name}")
+        self.show_status(f"已切换至会话：{session_name}")
     def add_session(self):
         text, ok = QInputDialog.getText(self, "新建会话", "请输入会话名称（例如：张三、摸鱼群）：")
         if ok and text.strip():
@@ -541,13 +576,13 @@ class CfWindow(QWidget):
         if record:
             self.input_box.setText(record.get("full_input", ""))
             self.update_data(record.get("result", {}))
-            self.show_status("📜 已加载历史记录")
+            self.show_status("已加载历史记录")
     def clear_all_history(self):
         reply = QMessageBox.question(self, "确认", "确定要清空当前会话的历史记录吗？", QMessageBox.Yes | QMessageBox.No)
         if reply == QMessageBox.Yes:
             clear_history(self.session_combo.currentText())
             self.refresh_history_list()
-            self.show_status("🗑️ 历史记录已清空")
+            self.show_status("历史记录已清空")
     def get_extra_options(self):
         """返回当前界面上工具行的状态，供 main.py 传给 analyze_chat。
 
@@ -598,38 +633,47 @@ class CfWindow(QWidget):
     def open_help(self):
         dialog = QDialog(self)
         dialog.setWindowTitle("Cf 助手 - 帮助与排错")
-        dialog.setFixedSize(520, 580)
-        dialog.setStyleSheet("background-color: #1e1e24; color: #fff; font-size: 13px; border-radius: 12px;")
+        dialog.setFixedSize(540, 600)
+        dialog.setStyleSheet(APP_QSS)
         layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         browser = QTextBrowser()
         browser.setOpenExternalLinks(True)
-        browser.setStyleSheet("background: transparent; border: none; color: #E0E0E0; font-size: 13px; line-height: 1.6;")
+        browser.setStyleSheet("QTextBrowser { background: transparent; border: none; color: #C9D1E0; font-size: 13px; }")
         html_content = """
-        <h3 style='color: #00E676;'>🚀 Cf 助手 v3.1 使用说明</h3>
-        <p><b>🔑 核心快捷键：</b></p>
-        <ul>
-            <li><b>Ctrl+Shift+J</b>：优先分析输入框内容（含图片）；否则分析剪贴板内容</li>
-            <li><b>Ctrl+Shift+S</b>：打开设置面板</li>
-            <li><b>Ctrl+Shift+Q</b>：彻底退出 Cf 助手</li>
+        <h3 style='color: #E6E9EF; font-weight: 600;'>Cf 助手 v3.1</h3>
+        <p style='color: #8A92A3;'>贴一段聊天记录，我给你三个回法，外加对方在想什么。</p>
+        <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>快捷键</p>
+        <ul style='margin-top: 0;'>
+            <li><b>Ctrl+Shift+J</b>：优先分析输入框内容（含图片），否则分析剪贴板</li>
+            <li><b>Ctrl+Shift+S</b>：打开设置</li>
+            <li><b>Ctrl+Shift+Q</b>：彻底退出</li>
         </ul>
-        <p><b>📚 世界书（知识包）：</b></p>
-        <ul>
-            <li>顶栏「书架」打开管理面板：列表 / JSON 编辑器 / 启用勾选</li>
+        <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>世界书</p>
+        <ul style='margin-top: 0;'>
+            <li>「管理」打开面板：列表 / JSON 编辑器 / 启用勾选</li>
             <li><b>AI 编书</b>：给个主题，自动联网找资料并生成一本知识包</li>
             <li><b>联网查梗</b>：查某个黑话的意思，结果可复制进知识包</li>
         </ul>
-        <p><b>🎭 v3.0 核心升级：</b></p>
-        <ul>
-            <li>主界面新增“🎭 心情”下拉框，AI 将结合你的心情生成更鲜活的回复。</li>
-            <li>新增“📖 前情提要”按钮，可手动补充对话背景，避免 AI 答非所问。</li>
-            <li>新增“军师提问”机制，AI 不懂时会主动弹窗向你求助。</li>
-            <li>新增“不满意重写”按钮，可以指导 AI 重新生成选项。</li>
+        <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>分析结果怎么看</p>
+        <ul style='margin-top: 0;'>
+            <li><b>表层判断</b>：字面意思；<b>真实意图</b>：最可能的潜台词</li>
+            <li><b>好感度</b> 0–100，<b>危险等级</b> 0–10（越高越像要出事）</li>
+            <li>点任意一条回复即可复制到剪贴板；<b>↻</b> 单独重写，<b>全部重新生成</b>换一批</li>
+        </ul>
+        <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>出问题怎么办</p>
+        <ul style='margin-top: 0;'>
+            <li>401 / 鉴权失败：设置里换一把有效的 Key</li>
+            <li>模型无响应：检查「设置 → API 地址」是否可达</li>
+            <li>日志在程序目录的 <code>cf_app_log.txt</code></li>
         </ul>
         """
         browser.setHtml(html_content)
         layout.addWidget(browser)
-        btn_close = QPushButton("我知道了")
-        btn_close.setStyleSheet("background-color: #00E676; color: #000; padding: 10px; border-radius: 8px; font-weight: bold;")
+        btn_close = QPushButton("知道了")
+        btn_close.setObjectName("primary")
+        btn_close.setFixedHeight(40)
         btn_close.clicked.connect(dialog.accept)
         layout.addWidget(btn_close)
         dialog.exec_()
@@ -640,12 +684,12 @@ class CfWindow(QWidget):
         config["chat_mode"] = self.chat_mode_combo.itemData(index)
         save_config(config)
         mode_name = "单聊（一对一）" if config["chat_mode"] == "single" else "水群模式（多人）"
-        self.show_status(f"✅ 已切换至：{mode_name}")
+        self.show_status(f"已切换至：{mode_name}")
     def show_status(self, text, is_error=False):
-        color = "#FF5252" if is_error else "#00E676"
+        color = "#FF6B6B" if is_error else "#37C98B"
         self.hint_label.setText(text)
-        self.hint_label.setStyleSheet(f"color: {color}; font-size: 10px; background: transparent;")
-        QTimer.singleShot(3000, lambda: self.hint_label.setText("按 Esc 关闭 | 按住窗口拖动 | 右下角拉伸"))
+        self.hint_label.setStyleSheet(f"color: {color}; font-size: 11px; background: transparent;")
+        QTimer.singleShot(3000, lambda: self.hint_label.setText("Esc 关闭 · 拖动窗口移动 · 右下角拉伸"))
     def show_error_dialog(self, msg):
         QMessageBox.critical(self, "Cf 助手出错", msg)
     def open_settings(self):
@@ -659,7 +703,7 @@ class CfWindow(QWidget):
             self.input_box.setMinimumHeight(config.get("input_height", 120))
             self.apply_background(config.get("background_image", ""))
             self.refresh_provider_combo()
-            self.show_status("✅ 配置已保存")
+            self.show_status("配置已保存")
     def _copy_reply(self, btn):
         QApplication.clipboard().setText(btn.property("reply_text"))
         original_text = btn.text()
@@ -687,26 +731,58 @@ class CfWindow(QWidget):
         action_advice = data.get("action_advice", "")
         persona_analysis = data.get("persona_analysis", {})
         if persona_analysis:
-            persona_html = "<b>🕵️ 群友透视：</b><br>"
-            for name, trait in persona_analysis.items(): persona_html += f"• <b>{name}</b>：{trait}<br>"
+            persona_html = "<b>群友透视</b><br>"
+            for name, trait in persona_analysis.items(): persona_html += f"<span style='color:#8A92A3'>{name}</span>：{trait}<br>"
             self.persona_label.setText(persona_html)
             self.persona_label.setVisible(True)
         else:
             self.persona_label.setVisible(False)
         if action_advice and action_advice.strip() and action_advice.strip() != "无":
-            self.advice_label.setText(f"💡 行动建议：{action_advice}")
+            self.advice_label.setText(f"建议：{action_advice}")
             self.advice_label.setVisible(True)
         else:
             self.advice_label.setVisible(False)
-        surface_html = "".join([f"• {k}：{v}%" for k, v in surface_probs.items()]) if surface_probs else "• 计算中..."
-        deep_html = "".join([f"• {k}：{v}%" for k, v in deep_intents.items()]) if deep_intents else "• 分析中..."
+        surface_html = " · ".join([f"{k} {v}%" for k, v in surface_probs.items()]) if surface_probs else "计算中…"
+        deep_html = " · ".join([f"{k} {v}%" for k, v in deep_intents.items()]) if deep_intents else "分析中…"
+        deep_top = max(deep_intents.items(), key=lambda kv: kv[1])[0] if deep_intents else "分析中…"
         if isinstance(affinity, (int, float)):
-            a_color = "#00E676" if affinity >= 80 else ("#FFD700" if affinity >= 40 else "#FF5252")
-            a_text = f"{affinity} / 100"
+            a_color = "#37C98B" if affinity >= 80 else ("#F5B83D" if affinity >= 40 else "#FF6B6B")
+            a_text = f"{affinity}"
         else:
-            a_color = "#FF69B4"
+            a_color = "#E6E9EF"
             a_text = str(affinity)
-        html = f"""<div style='font-family: "Microsoft YaHei", sans-serif; font-size: 13px; line-height: 1.8;'><p style='margin: 0 0 6px 0; color: #888; font-size: 11px;'>📋 局势/表层分析</p><p style='margin: 0 0 6px 0; color: #FFF; font-weight: bold;'>{surface}</p><p style='margin: 0 0 14px 0; color: #AAA; font-size: 12px;'>{surface_html}</p><p style='margin: 0 0 6px 0; color: #888; font-size: 11px;'>🧠 真实意图</p><p style='margin: 0 0 14px 0; color: #AAA; font-size: 12px;'>{deep_html}</p><p style='margin: 0 0 6px 0; color: {a_color}; font-weight: bold;'>❤️ 好感度：{a_text}</p><p style='margin: 0 0 6px 0; color: #FFD700; font-weight: bold;'>⚠️ 危险等级：{danger} / 10</p><p style='margin: 0; color: #00BFFF;'>🎯 最佳动作：{action}</p></div>"""
+        try:
+            danger_num = float(danger)
+        except (TypeError, ValueError):
+            danger_num = 0
+        d_color = "#FF6B6B" if danger_num >= 7 else ("#F5B83D" if danger_num >= 4 else "#8A92A3")
+        html = f"""<div style='font-family: "Microsoft YaHei UI", "Microsoft YaHei"; font-size: 13px;'>
+<table width='100%' cellspacing='0' cellpadding='0' style='margin-bottom: 10px;'>
+<tr>
+<td style='color: #8A92A3; font-size: 11px;'>表层判断</td>
+<td align='right' style='color: #8A92A3; font-size: 11px;'>真实意图</td>
+</tr>
+<tr>
+<td style='color: #E6E9EF; font-size: 15px; font-weight: 600; padding-top: 3px;'>{surface}</td>
+<td align='right' style='color: #BFD2FF; font-size: 15px; font-weight: 600; padding-top: 3px;'>{deep_top}</td>
+</tr>
+<tr>
+<td colspan='2' style='color: #5A6272; font-size: 11px; padding-top: 4px;'>{surface_html}　|　{deep_html}</td>
+</tr>
+</table>
+<table width='100%' cellspacing='0' cellpadding='0'>
+<tr>
+<td width='22%' style='color: #8A92A3; font-size: 11px;'>好感度</td>
+<td width='22%' style='color: #8A92A3; font-size: 11px;'>危险等级 0-10</td>
+<td style='color: #8A92A3; font-size: 11px;'>最佳动作</td>
+</tr>
+<tr>
+<td style='color: {a_color}; font-size: 20px; font-weight: 600;'>{a_text}</td>
+<td style='color: {d_color}; font-size: 20px; font-weight: 600;'>{danger}</td>
+<td style='color: #BFD2FF; font-size: 14px; font-weight: 600;'>{action}</td>
+</tr>
+</table>
+</div>"""
         self.label_content.setText(html)
         
         self.clear_reply_buttons()
@@ -724,28 +800,29 @@ class CfWindow(QWidget):
             btn.setCursor(Qt.PointingHandCursor)
             
             if style == "冒犯型":
-                btn.setStyleSheet("QPushButton { background-color: rgba(255, 50, 50, 0.15); color: #FF5252; border: 1px solid rgba(255, 50, 50, 0.6); border-radius: 12px; padding: 12px 16px; font-size: 13px; text-align: left; font-weight: bold; } QPushButton:hover { background-color: rgba(255, 50, 50, 0.3); border-color: #FF5252; }")
-                display_text = f"💀 [终极冒犯·易被封号] [{style}] {text}"
+                btn.setObjectName("replyDanger")
+                display_text = f"[{style}·易被封号] {text}"
             elif style in ["发疯型", "更疯型"]:
-                btn.setStyleSheet("QPushButton { background-color: rgba(156, 39, 176, 0.15); color: #CE93D8; border: 1px solid rgba(156, 39, 176, 0.4); border-radius: 12px; padding: 12px 16px; font-size: 13px; text-align: left; } QPushButton:hover { background-color: rgba(156, 39, 176, 0.3); border-color: #CE93D8; }")
+                btn.setObjectName("replyMad")
                 display_text = f"[{style}] {text}"
             else:
-                btn.setStyleSheet("QPushButton { background-color: rgba(0, 200, 120, 0.15); color: #00E676; border: 1px solid rgba(0, 200, 120, 0.3); border-radius: 12px; padding: 12px 16px; font-size: 13px; text-align: left; } QPushButton:hover { background-color: rgba(0, 200, 120, 0.3); border-color: #00E676; }")
+                btn.setObjectName("replyAccent" if style in ("稳妥型", "温柔型") else "reply")
                 display_text = f"[{style}] {text}"
-                
+
             if prediction:
-                display_text += f"\n⤷ 预测对方：{prediction}"
-                
+                display_text += f"\n→ 预测对方：{prediction}"
+
+            btn.setMinimumHeight(68)
             btn.setText(display_text)
             btn.setProperty("reply_text", text)
             btn.clicked.connect(lambda checked, b=btn: self._copy_reply(b))
             row_layout.addWidget(btn, stretch=1)
-            
-            btn_bad = QPushButton("🔄")
+
+            btn_bad = QPushButton("↻")
+            btn_bad.setObjectName("icon")
             btn_bad.setFixedSize(40, 40)
             btn_bad.setCursor(Qt.PointingHandCursor)
-            btn_bad.setToolTip("不满意，重写")
-            btn_bad.setStyleSheet("QPushButton { background: rgba(255,193,7,0.1); border: 1px solid rgba(255,193,7,0.4); color: #FFC107; border-radius: 12px; font-size: 16px; } QPushButton:hover { background: rgba(255,193,7,0.3); }")
+            btn_bad.setToolTip("不满意，重写这一条")
             btn_bad.clicked.connect(lambda checked, t=text: self.on_regenerate_single(t))
             row_layout.addWidget(btn_bad)
             
@@ -797,31 +874,48 @@ class LorebookManagerDialog(QDialog):
         self._json = _json
         self._current = None
         self._workers = []
-        self.setWindowTitle("📚 多世界书管理")
+        self.setWindowTitle("世界书管理")
         self.setModal(True)
-        self.resize(520, 560)
+        self.resize(540, 600)
+        self.setStyleSheet(APP_QSS)
         main = QVBoxLayout(self)
-        main.setContentsMargins(15, 15, 15, 15)
+        main.setContentsMargins(18, 16, 18, 16)
+        main.setSpacing(10)
+
+        head = QLabel("世界书")
+        head.setObjectName("panelTitle")
+        main.addWidget(head)
+
+        sub = QLabel("挑一本作为背景设定；也可以自己写词条，或让 AI 联网编一本。")
+        sub.setObjectName("muted")
+        sub.setWordWrap(True)
+        main.addWidget(sub)
 
         # 上部：知识包列表
-        main.addWidget(QLabel("现有知识包："))
         self.list_w = QListWidget()
+        self.list_w.setObjectName("boxed")
+        self.list_w.setMinimumHeight(120)
         self.list_w.itemClicked.connect(self.on_select)
         main.addWidget(self.list_w, stretch=1)
 
         # 中部：JSON 编辑器
-        main.addWidget(QLabel("当前知识包内容（JSON 格式）："))
+        editor_label = QLabel("内容（JSON）")
+        editor_label.setObjectName("muted")
+        main.addWidget(editor_label)
         self.editor = QTextEdit()
         self.editor.setPlaceholderText('{"name": "书名", "description": "简介", "terms": {"词条": "解释"}}')
+        self.editor.setStyleSheet("QTextEdit { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }")
         main.addWidget(self.editor, stretch=2)
 
         # 应用启用勾选
-        self.apply_check = QCheckBox("✅ 作为当前会话启用（保存后立即生效）")
+        self.apply_check = QCheckBox("设为当前会话启用（保存后立即生效）")
         main.addWidget(self.apply_check)
 
         # AI 工具行（联网查梗）
         ai_row = QHBoxLayout()
-        self.btn_meme = QPushButton("🔍 联网查梗")
+        ai_row.setSpacing(8)
+        self.btn_meme = QPushButton("联网查梗")
+        self.btn_meme.setObjectName("chip")
         self.btn_meme.setToolTip("联网搜索某个梗/黑话的含义，结果可复制进知识包")
         self.btn_meme.clicked.connect(self.lookup_meme)
         ai_row.addWidget(self.btn_meme)
@@ -830,25 +924,34 @@ class LorebookManagerDialog(QDialog):
 
         # 按钮行
         btn_row = QHBoxLayout()
-        self.btn_refresh = QPushButton("🔄 刷新")
+        btn_row.setSpacing(8)
+        self.btn_refresh = QPushButton("刷新")
+        self.btn_refresh.setObjectName("chip")
         self.btn_refresh.clicked.connect(self.refresh_list)
-        self.btn_new = QPushButton("➕ 新建")
+        self.btn_new = QPushButton("新建")
+        self.btn_new.setObjectName("chip")
         self.btn_new.clicked.connect(self.new_book)
-        self.btn_save = QPushButton("💾 保存")
-        self.btn_save.clicked.connect(self.save_book)
-        self.btn_del = QPushButton("🗑️ 删除")
+        self.btn_del = QPushButton("删除")
+        self.btn_del.setObjectName("danger")
         self.btn_del.clicked.connect(self.delete_book)
+        self.btn_ai_book = QPushButton("AI 编书")
+        self.btn_ai_book.setObjectName("chip")
+        self.btn_ai_book.setToolTip("输入主题，AI 联网搜索并自动生成一本世界书")
+        self.btn_ai_book.clicked.connect(self.ai_book)
+        self.btn_save = QPushButton("保存")
+        self.btn_save.setObjectName("primary")
+        self.btn_save.setFixedSize(88, 34)
+        self.btn_save.clicked.connect(self.save_book)
         self.btn_close = QPushButton("关闭")
+        self.btn_close.setObjectName("ghost")
         self.btn_close.clicked.connect(self.accept)
         btn_row.addWidget(self.btn_refresh)
         btn_row.addWidget(self.btn_new)
-        btn_row.addWidget(self.btn_save)
         btn_row.addWidget(self.btn_del)
-        self.btn_ai_book = QPushButton("AI 编书")
-        self.btn_ai_book.setToolTip("输入主题，AI 联网搜索并自动生成一本世界书")
-        self.btn_ai_book.clicked.connect(self.ai_book)
         btn_row.addWidget(self.btn_ai_book)
+        btn_row.addStretch(1)
         btn_row.addWidget(self.btn_close)
+        btn_row.addWidget(self.btn_save)
         main.addLayout(btn_row)
 
         self.refresh_list()
@@ -888,7 +991,7 @@ class LorebookManagerDialog(QDialog):
                         sel.append(name)
                     cfg["selected_lorebooks"] = sel
                     save_config(cfg)
-                QMessageBox.information(self, "完成", "✅ 已保存知识包")
+                QMessageBox.information(self, "完成", "已保存知识包")
             else:
                 QMessageBox.warning(self, "失败", "保存知识包失败")
         except Exception as e:
@@ -924,7 +1027,7 @@ class LorebookManagerDialog(QDialog):
             save_config(cfg)
             self.refresh_list()
             self.editor.clear()
-            QMessageBox.information(self, "完成", f"✅ 已删除知识包《{name}》")
+            QMessageBox.information(self, "完成", f"已删除知识包《{name}》")
 
     def ai_book(self):
         """AI 自动编书：输入主题，联网搜索收集资料，自动生成并保存一本新世界书。
@@ -946,7 +1049,7 @@ class LorebookManagerDialog(QDialog):
 
         from engine import auto_write_lorebook_from_topic
         self.btn_ai_book.setEnabled(False)
-        self.btn_ai_book.setText("⏳ AI 编书中...")
+        self.btn_ai_book.setText("编书中…")
         worker = Worker(
             lambda: auto_write_lorebook_from_topic(topic, book_name=book_name),
             parent=self,
@@ -984,7 +1087,7 @@ class LorebookManagerDialog(QDialog):
         word = word.strip()
         from engine import web_search
         self.btn_meme.setEnabled(False)
-        self.btn_meme.setText("⏳ 查询中...")
+        self.btn_meme.setText("查询中…")
         worker = Worker(lambda: web_search(word, max_results=5), parent=self)
         worker.done.connect(lambda results: self._on_meme_results(word, results))
         self._workers.append(worker)
@@ -992,7 +1095,7 @@ class LorebookManagerDialog(QDialog):
 
     def _on_meme_results(self, word, results):
         self.btn_meme.setEnabled(True)
-        self.btn_meme.setText("🔍 联网查梗")
+        self.btn_meme.setText("联网查梗")
         if isinstance(results, dict) and results.get("__worker_error__"):
             results = [{"title": "查询失败", "body": results["__worker_error__"], "href": ""}]
 
@@ -1008,7 +1111,7 @@ class LorebookManagerDialog(QDialog):
         text = "\n\n".join(lines) if lines else "没有搜到相关内容（检查网络或换个关键词）"
 
         dlg = QDialog(self)
-        dlg.setWindowTitle("📖 查梗结果：" + word)
+        dlg.setWindowTitle("查梗结果：" + word)
         dlg.resize(600, 480)
         lay = QVBoxLayout(dlg)
         view = QTextEdit()

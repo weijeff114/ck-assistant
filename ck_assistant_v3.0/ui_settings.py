@@ -13,33 +13,20 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
                              QFrame, QListWidget)
 from PyQt5.QtCore import Qt
 from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample)
+from theme import APP_QSS
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Cf 助手 v3.1 设置")
         self.setFixedSize(750, 850) # 窗口稍微加宽，方便查看
-        self.setStyleSheet("""
-            QDialog { background-color: #1e1e24; color: #e0e0e0; font-size: 13px; }
-            QLabel { color: #aaa; }
-            QLineEdit, QTextEdit { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #fff; padding: 8px; }
-            QLineEdit:focus, QTextEdit:focus { border: 1px solid #00E676; }
-            QScrollArea { border: none; background: transparent; }
-            QScrollBar:vertical { border: none; background: transparent; width: 6px; }
-            QScrollBar::handle:vertical { background: rgba(255,255,255,0.15); border-radius: 3px; }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
-        """)
+        self.setStyleSheet(APP_QSS + "\nQDialog QLabel { color: #8A92A3; }\nQDialog QCheckBox { color: #C9D1E0; }")
         self.config = load_config()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(15)
         tabs = QTabWidget()
-        tabs.setStyleSheet("""
-            QTabWidget::pane { border: 1px solid #333; background: #26262e; border-radius: 8px; }
-            QTabBar::tab { background: #1e1e24; color: #888; padding: 10px 18px; border-top-left-radius: 6px; border-top-right-radius: 6px; }
-            QTabBar::tab:selected { background: #26262e; color: #00E676; border-bottom: 2px solid #00E676; }
-            QTabBar::tab:hover { background: #2a2a33; }
-        """)
+        tabs.setObjectName("settingsTabs")
         
         provider_tab = QWidget()
         provider_layout = QHBoxLayout(provider_tab)
@@ -49,16 +36,16 @@ class SettingsDialog(QDialog):
         left_layout.setSpacing(10)
         left_layout.addWidget(QLabel("已保存的 API 配置："))
         self.provider_list = QListWidget()
-        self.provider_list.setStyleSheet("QListWidget { background: rgba(255,255,255,0.02); border: 1px solid #333; color: #fff; border-radius: 6px; } QListWidget::item { padding: 10px; } QListWidget::item:selected { background: #00E676; color: #000; border-radius: 4px; }")
+        self.provider_list.setObjectName("boxed")
         self.provider_list.itemClicked.connect(self.on_provider_selected)
         left_layout.addWidget(self.provider_list)
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
         btn_add = QPushButton("+ 新增")
-        btn_add.setStyleSheet("background: #3a3a3a; color: #fff; padding: 8px; border-radius: 6px; font-weight: bold;")
+        btn_add.setObjectName("chip")
         btn_add.clicked.connect(self.add_provider)
         btn_del = QPushButton("- 删除")
-        btn_del.setStyleSheet("background: rgba(255,82,82,0.2); color: #FF5252; padding: 8px; border-radius: 6px; font-weight: bold;")
+        btn_del.setObjectName("danger")
         btn_del.clicked.connect(self.delete_provider)
         btn_layout.addWidget(btn_add)
         btn_layout.addWidget(btn_del)
@@ -78,7 +65,7 @@ class SettingsDialog(QDialog):
         self.btn_toggle_key = QPushButton("👁️")
         self.btn_toggle_key.setFixedSize(30, 30)
         self.btn_toggle_key.setCursor(Qt.PointingHandCursor)
-        self.btn_toggle_key.setStyleSheet("QPushButton { background: transparent; border: none; color: #aaa; font-size: 14px; } QPushButton:hover { color: #fff; }")
+        self.btn_toggle_key.setObjectName("ghost")
         self.btn_toggle_key.clicked.connect(self.toggle_key_visibility)
         key_layout.addWidget(self.input_provider_key)
         key_layout.addWidget(self.btn_toggle_key)
@@ -90,7 +77,7 @@ class SettingsDialog(QDialog):
         right_layout.addRow("模型名称:", self.input_provider_model)
         
         btn_save_provider = QPushButton("保存当前配置")
-        btn_save_provider.setStyleSheet("background: #00E676; color: #000; padding: 10px; border-radius: 8px; font-weight: bold; margin-top: 10px;")
+        btn_save_provider.setObjectName("primary")
         btn_save_provider.clicked.connect(self.save_provider)
         right_layout.addRow(btn_save_provider)
         provider_layout.addLayout(right_layout, stretch=2)
@@ -101,25 +88,23 @@ class SettingsDialog(QDialog):
         style_layout.setContentsMargins(20, 20, 20, 20)
         style_layout.setSpacing(12)
         style_label1 = QLabel("① 我的历史发言样本（粘贴你以前发的消息）：")
-        style_label1.setStyleSheet("color: #00E676; font-weight: bold;")
+        style_label1.setObjectName("panelTitle")
         style_layout.addWidget(style_label1)
         self.sample_input = QTextEdit()
         self.sample_input.setPlaceholderText("例如：\n今天好累啊~\n不想干活\n绝了，这老师又拖堂\n我直接原地起飞🚀")
         self.sample_input.setFixedHeight(120)
-        self.sample_input.setStyleSheet("QTextEdit { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #FFF; padding: 10px; }")
         style_layout.addWidget(self.sample_input)
         self.btn_extract_style = QPushButton("✨ 一键提取我的风格")
         self.btn_extract_style.setCursor(Qt.PointingHandCursor)
-        self.btn_extract_style.setStyleSheet("QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00E676, stop:1 #00BFFF); color: #000; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 14px; } QPushButton:hover { opacity: 0.8; }")
+        self.btn_extract_style.setObjectName("primary")
         self.btn_extract_style.clicked.connect(self.do_extract_style)
         style_layout.addWidget(self.btn_extract_style)
         style_label2 = QLabel("② 提取出的风格（可手动修改）：")
-        style_label2.setStyleSheet("color: #00E676; font-weight: bold; margin-top: 10px;")
+        style_label2.setObjectName("panelTitle")
         style_layout.addWidget(style_label2)
         self.style_input = QTextEdit()
         self.style_input.setPlainText(self.config.get("personal_style", ""))
         self.style_input.setPlaceholderText("提取后的风格将在这里显示...")
-        self.style_input.setStyleSheet("QTextEdit { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #FFF; padding: 10px; }")
         style_layout.addWidget(self.style_input)
         tabs.addTab(style_tab, "个人风格克隆")
 
@@ -131,11 +116,11 @@ class SettingsDialog(QDialog):
         self.bg_label.setWordWrap(True)
         appearance_layout.addWidget(self.bg_label)
         btn_choose_bg = QPushButton("🖼️ 选择背景图片")
-        btn_choose_bg.setStyleSheet("QPushButton { background: #3a3a3a; color: #fff; padding: 12px; border-radius: 8px; border: 1px solid #555; } QPushButton:hover { background: #4a4a4a; }")
+        btn_choose_bg.setObjectName("chip")
         btn_choose_bg.clicked.connect(self.choose_bg)
         appearance_layout.addWidget(btn_choose_bg)
         btn_clear_bg = QPushButton("❌ 清除背景")
-        btn_clear_bg.setStyleSheet("QPushButton { background: rgba(255,82,82,0.1); color: #FF5252; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,82,82,0.3); } QPushButton:hover { background: rgba(255,82,82,0.2); }")
+        btn_clear_bg.setObjectName("danger")
         btn_clear_bg.clicked.connect(self.clear_bg)
         appearance_layout.addWidget(btn_clear_bg)
         appearance_layout.addStretch()
@@ -153,19 +138,15 @@ class SettingsDialog(QDialog):
         
         self.mad_cb = QCheckBox("允许生成【发疯型】回复")
         self.mad_cb.setChecked(self.config.get("enable_mad_style", True))
-        self.mad_cb.setStyleSheet("QCheckBox { color: #CE93D8; font-weight: bold; }")
         advanced_layout.addRow(self.mad_cb)
         self.madder_cb = QCheckBox("允许生成【更疯型】回复")
         self.madder_cb.setChecked(self.config.get("enable_madder_style", True))
-        self.madder_cb.setStyleSheet("QCheckBox { color: #CE93D8; font-weight: bold; }")
         advanced_layout.addRow(self.madder_cb)
         self.offend_cb = QCheckBox("允许生成【冒犯型】回复")
         self.offend_cb.setChecked(self.config.get("enable_offend_style", True))
-        self.offend_cb.setStyleSheet("QCheckBox { color: #FF5252; font-weight: bold; }")
         advanced_layout.addRow(self.offend_cb)
         self.unlimited_cb = QCheckBox("开启无限上下文记忆（Token消耗极大）")
         self.unlimited_cb.setChecked(self.config.get("unlimited_memory", False))
-        self.unlimited_cb.setStyleSheet("QCheckBox { color: #FFD700; font-weight: bold; }")
         advanced_layout.addRow(self.unlimited_cb)
         self.context_slider = QSlider(Qt.Horizontal)
         self.context_slider.setMinimum(0)
@@ -175,9 +156,9 @@ class SettingsDialog(QDialog):
         self.context_slider.setTickInterval(10)
         self.context_slider.valueChanged.connect(self.update_context_label)
         self.context_label = QLabel(f"当前记忆轮数：{self.config.get('context_length', 4)} 轮")
-        self.context_label.setStyleSheet("color: #00E676; font-weight: bold;")
+        self.context_label.setObjectName("muted")
         self.context_warn = QLabel("⚠️ 提示：超过 10 轮会消耗巨量 Token；如果勾选了“无限记忆”，此滑块设置将被忽略。")
-        self.context_warn.setStyleSheet("color: #FF5252; font-size: 11px;")
+        self.context_warn.setStyleSheet("color: #FF6B6B; font-size: 11px;")
         self.context_warn.setWordWrap(True)
         advanced_layout.addRow("上下文记忆:", self.context_label)
         advanced_layout.addRow(self.context_slider)
@@ -189,7 +170,7 @@ class SettingsDialog(QDialog):
         self.input_height_slider.setValue(self.config.get("input_height", 120))
         self.input_height_slider.valueChanged.connect(self.update_input_height_label)
         self.input_height_label = QLabel(f"当前输入框高度：{self.config.get('input_height', 120)} px")
-        self.input_height_label.setStyleSheet("color: #00E676; font-weight: bold;")
+        self.input_height_label.setObjectName("muted")
         advanced_layout.addRow("输入框大小:", self.input_height_label)
         advanced_layout.addRow(self.input_height_slider)
         scroll.setWidget(scroll_content)
@@ -206,7 +187,6 @@ class SettingsDialog(QDialog):
         self.session_table.setHorizontalHeaderLabels(["会话名称", "对象简介（性别、关系、性格等）"])
         self.session_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.session_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.session_table.setStyleSheet("QTableWidget { background: rgba(255,255,255,0.02); border: 1px solid #333; color: #fff; border-radius: 6px; } QHeaderView::section { background: #333; color: #00E676; padding: 6px; }")
         session_profiles = self.config.get("session_profiles", {})
         sessions = self.config.get("sessions", ["默认单聊"])
         self.session_table.setRowCount(len(sessions))
@@ -218,7 +198,7 @@ class SettingsDialog(QDialog):
         
         layout.addWidget(tabs)
         btn_save = QPushButton("保存所有设置")
-        btn_save.setStyleSheet("QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00E676, stop:1 #00BFFF); color: #000; padding: 14px; border-radius: 10px; font-weight: bold; font-size: 15px; } QPushButton:hover { opacity: 0.8; }")
+        btn_save.setObjectName("primary")
         btn_save.clicked.connect(self.save)
         layout.addWidget(btn_save)
         self.refresh_provider_list()
@@ -227,10 +207,10 @@ class SettingsDialog(QDialog):
     def toggle_key_visibility(self):
         if self.input_provider_key.echoMode() == QLineEdit.Password:
             self.input_provider_key.setEchoMode(QLineEdit.Normal)
-            self.btn_toggle_key.setStyleSheet("QPushButton { background: transparent; border: none; color: #00E676; font-size: 14px; } QPushButton:hover { color: #fff; }")
+            self.btn_toggle_key.setStyleSheet("color: #5B8CFF; border: none; background: transparent; font-size: 14px;")
         else:
             self.input_provider_key.setEchoMode(QLineEdit.Password)
-            self.btn_toggle_key.setStyleSheet("QPushButton { background: transparent; border: none; color: #aaa; font-size: 14px; } QPushButton:hover { color: #fff; }")
+            self.btn_toggle_key.setStyleSheet("color: #8A92A3; border: none; background: transparent; font-size: 14px;")
 
     def update_input_height_label(self, value):
         self.input_height_label.setText(f"当前输入框高度：{value} px")
@@ -249,7 +229,7 @@ class SettingsDialog(QDialog):
             self.input_provider_model.setText(cfg.get("model", ""))
             # 切换配置时，默认重置为隐藏密码
             self.input_provider_key.setEchoMode(QLineEdit.Password)
-            self.btn_toggle_key.setStyleSheet("QPushButton { background: transparent; border: none; color: #aaa; font-size: 14px; } QPushButton:hover { color: #fff; }")
+        self.btn_toggle_key.setObjectName("ghost")
     def add_provider(self):
         self.input_provider_name.setText("新配置")
         self.input_provider_base.setText("")
@@ -317,7 +297,7 @@ class SettingsDialog(QDialog):
         QMessageBox.information(self, "成功", "风格提取完成！请点击下方的“保存所有设置”按钮生效。")
     def update_context_label(self, value):
         self.context_label.setText(f"当前记忆轮数：{value} 轮")
-        self.context_label.setStyleSheet(f"color: {'#FF5252' if value >= 20 else '#00E676'}; font-weight: bold;")
+        self.context_label.setObjectName("muted")
     def choose_bg(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "选择背景图片", "", "Images (*.png *.jpg *.jpeg *.bmp)")
         if file_path:
