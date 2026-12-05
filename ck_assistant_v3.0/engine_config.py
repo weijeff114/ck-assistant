@@ -7,6 +7,8 @@ import io
 import json
 import os
 import copy
+import hashlib
+import shutil
 import traceback
 import time
 from datetime import datetime
@@ -107,9 +109,55 @@ def save_config(new_config):
     except Exception as e:
         print(f"❌ 保存配置失败: {e}")
 
+_ILLEGAL_CHARS = '<>:"/\\|?*'
+
+
+def _session_slug(session_name):
+    """把会话名变成安全的文件名主干。
+
+    规则：空白 → 下划线（否则「测试 1」和「测试1」会撞同一个文件）；
+    非法字符/控制字符直接丢掉；一旦发生过替换或丢弃，就补 6 位哈希，
+    保证不同会话名不会映射到同一个文件。
+    """
+    raw = str(session_name or "")
+    chars = []
+    changed = False
+    for c in raw:
+        if c.isspace():
+            chars.append("_")
+            changed = True
+        elif c in _ILLEGAL_CHARS or ord(c) < 32:
+            changed = True
+        else:
+            chars.append(c)
+    base = "".join(chars).strip(" .")
+    if not base:
+        base = "default"
+        changed = True
+    if changed:
+        base = f"{base}_{hashlib.sha1(raw.encode('utf-8')).hexdigest()[:6]}"
+    return base
+
+
+def _legacy_session_slug(session_name):
+    """v3.1 之前的取名方式（空白会被吞掉），只用于迁移老文件。"""
+    clean = "".join([c for c in str(session_name or "") if c.isalnum() or c in ['_', '-', '\u4e00-\u9fa5']])
+    return clean or "default"
+
+
 def get_session_file(session_name, file_type):
-    clean_name = "".join([c for c in session_name if c.isalnum() or c in ['_', '-', '\u4e00-\u9fa5']])
-    return os.path.join(CONFIG_DIR, f"{file_type}_{clean_name or 'default'}.json")
+    slug = _session_slug(session_name)
+    path = os.path.join(CONFIG_DIR, f"{file_type}_{slug}.json")
+    # 老版本文件名没有哈希后缀：第一次访问时复制一份过来，老文件保持不动，
+    # 这样即使两个会话以前共用一个文件，也不会有人突然丢记录。
+    legacy = os.path.join(CONFIG_DIR, f"{file_type}_{_legacy_session_slug(session_name)}.json")
+    if not os.path.exists(path) and legacy != path and os.path.exists(legacy):
+        try:
+            shutil.copy2(legacy, path)
+            print(f"📄 已迁移旧记录：{os.path.basename(legacy)} → {os.path.basename(path)}")
+        except Exception as e:
+            print(f"⚠️ 迁移旧记录失败：{e}")
+    return path
 
 def backup_corrupt_file(file_path):
     """文件损坏时，先把损坏的文件备份为 原名.bak_时间戳，避免数据直接丢光。"""

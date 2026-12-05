@@ -61,10 +61,14 @@
 
 ▶ Web 常规版
    在项目目录运行： python api.py
-   看到 "Uvicorn running on http://0.0.0.0:8000" 后：
-   ▸ 本机访问：  http://localhost:8000
-   ▸ 手机访问：  http://电脑局域网IP:8000
-   （IP 获取方法：终端输入 ipconfig，找到[无线局域网适配器 WLAN]下的 IPv4 地址）
+   ▸ 默认只监听本机：浏览器打开 http://127.0.0.1:8000 即可（不需要口令，别人的电脑连不上）。
+   ▸ 想让手机/同局域网的人访问： python api.py --lan
+     启动日志会打印带口令的地址，例如
+       http://192.168.1.23:8000/?token=xxxxxxxx
+     第一次用这个地址打开后浏览器会记住口令（Cookie），后续直接开 8000 端口也行。
+     口令存在 ~/.cf_assistant/web_token.txt，想换就删掉这个文件重启。
+   ▸ 安全提醒：网页里的 API Key 是打码显示的，改别的设置也不会把 Key 覆盖掉；
+     但 /api/history/<会话名> 能读到真实聊天记录，所以别在公共网络下长期开 --lan。
 
 ▶ Web Galgame 沉浸式版
    在常规版运行成功后，浏览器访问： http://localhost:8000/galgame
@@ -73,6 +77,9 @@
 
    ▸ Web 版注意：api.py 必须在项目目录下启动（它要读同目录的 index.html /
      galgame.html）；只在内网给手机用的话，防火墙放行 python.exe 即可。
+
+   ▸ 流式输出：本版没有做（界面是一次性给三个选项按钮，没有逐字渲染的位置），
+     代码里的 engine.stream_reply 留作以后做对话式界面时用。
 
 
 ================================================================================
@@ -242,9 +249,12 @@
    -> 具体原因看 cf_app_log.txt 的最后几行。
 
 5. 手机连不上 Web 版？
+   -> 手机和电脑不在同一网络，或没加 --lan：手机访问必须用 `python api.py --lan`
+      启动，并且用日志里带 ?token= 的那个地址打开。
    -> 确认手机和电脑连同一个 Wi-Fi（校园网可能开 AP 隔离，改用热点）。
-   -> 确认 IP 格式正确：http://电脑IP:8000，不要用 https / localhost。
+   -> 确认 IP 格式正确：http://电脑IP:8000/?token=...，不要用 https。
    -> 防火墙放行 python.exe（专用+公用都勾上）。
+   -> 浏览器提示「未授权 401」= 没带口令，回去复制日志里那条完整地址。
 
 6. 世界书导入失败？
    -> 确认 JSON 为合法 UTF-8，结构至少包含 name / description / terms 字段。
@@ -267,13 +277,17 @@
     ├── history_<会话名>.json      <- 每个会话的分析历史（含你的真实聊天记录！）
     └── context_<会话名>.json      <- 上下文记忆
 
+  会话名里带空格/符号时，文件名会多一个 6 位哈希（如 history_测试_1_0be43e.json），
+  这样「测试 1」和「测试1」不会再共用一份记录；老版本的旧文件会自动复制过来，原文件保留。
+
   D:\Projects\ck_assistant_v3.0\
     ├── engine.py                  核心逻辑（不要手动改，除非你懂）
     ├── engine_config.py           配置读写底座
     ├── _debug_logger.py           日志落盘（engine/main 都会 import，别删）
     ├── ui.py / ui_settings.py     主界面 / 设置面板
+    ├── ui_worker.py               把联网/AI 编书这类慢操作丢到子线程（别删）
     ├── main.py                    桌面版入口（全局热键、托盘）
-    ├── api.py                     Web 版后端（FastAPI，端口 8000）
+    ├── api.py                     Web 版后端（FastAPI，默认只听 127.0.0.1:8000）
     ├── index.html                 Web 常规版前端
     ├── galgame.html               Galgame 版前端
     ├── requirements.txt           依赖清单

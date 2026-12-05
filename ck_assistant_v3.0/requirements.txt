@@ -1,20 +1,23 @@
 # Cf 助手 v3.1 运行依赖
 # 安装：pip install -r requirements.txt
+#
+# 版本都写了上界：这些库的次版本号经常带破坏性改动（openai 2.x/3.x 就改过接口），
+# 上界是「已验证可用的范围」，不是随便猜的。要升级时请先在小环境里跑一遍再改。
 
-# 模型调用
-openai>=1.0
-httpx>=0.27
+# 模型调用（v3.1 在 openai 1.35 与 3.65 上都实测可用）
+openai>=1.0,<4
+httpx>=0.27,<1
 
 # 桌面版界面与系统集成
-PyQt5>=5.15
-pyperclip>=1.8
-keyboard>=0.13
-pillow>=10.0
+PyQt5>=5.15,<6
+pyperclip>=1.8,<2
+keyboard>=0.13,<1
+pillow>=10.0,<13
 
 # Web 版（python api.py）
-fastapi>=0.110
-uvicorn>=0.29
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
 
 # 联网搜索 / AI 编书（缺了这两个，联网查梗会退化）
-beautifulsoup4>=4.12
-duckduckgo_search>=8.0
+beautifulsoup4>=4.12,<5
+duckduckgo_search>=8.0,<10

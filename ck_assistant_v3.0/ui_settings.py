@@ -297,13 +297,23 @@ class SettingsDialog(QDialog):
         if not sample:
             QMessageBox.warning(self, "提示", "请先粘贴你的历史发言样本！")
             return
+        from ui_worker import Worker
         self.btn_extract_style.setText("⏳ 正在提取风格...")
         self.btn_extract_style.setEnabled(False)
-        QApplication.processEvents()
-        extracted_style = extract_style_from_sample(sample)
-        self.style_input.setPlainText(extracted_style)
+        if not hasattr(self, "_workers"):
+            self._workers = []
+        worker = Worker(lambda: extract_style_from_sample(sample), parent=self)
+        worker.done.connect(self._on_style_extracted)
+        self._workers.append(worker)
+        worker.start()
+
+    def _on_style_extracted(self, result):
         self.btn_extract_style.setText("✨ 一键提取我的风格")
         self.btn_extract_style.setEnabled(True)
+        if isinstance(result, dict) and result.get("__worker_error__"):
+            QMessageBox.warning(self, "提取失败", result["__worker_error__"])
+            return
+        self.style_input.setPlainText(str(result or ""))
         QMessageBox.information(self, "成功", "风格提取完成！请点击下方的“保存所有设置”按钮生效。")
     def update_context_label(self, value):
         self.context_label.setText(f"当前记忆轮数：{value} 轮")

@@ -17,6 +17,7 @@ from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QRectF, QEvent
 from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinearGradient, QIcon, QFont
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
                     clear_history, clear_context, extract_style_from_sample)
+from ui_worker import Worker
 
 class BackgroundFrame(QFrame):
     def __init__(self, parent=None):
@@ -272,11 +273,8 @@ class CfWindow(QWidget):
         )
         tool_layout.addWidget(self.scenario_combo)
 
-        # 流式输出开关
-        self.stream_check = QCheckBox("⚡ 流式输出")
-        self.stream_check.setChecked(False)
-        self.stream_check.setStyleSheet("QCheckBox { color: #CE93D8; font-size: 12px; }")
-        tool_layout.addWidget(self.stream_check)
+        # 流式输出：当前界面是「一次性出三个选项按钮」，没有增量渲染的位置，
+        # 所以不提供这个开关（engine.stream_reply 留给以后做对话式界面时用）。
 
         tool_layout.addStretch()
         self.inner_layout.addLayout(tool_layout)
@@ -552,14 +550,12 @@ class CfWindow(QWidget):
         {
             'selected_lorebooks': [名字, ...],
             'use_web_search': bool,
-            'use_stream': bool,
             'scenario': '名称' 或 ''
         }
         """
         info = {
             "selected_lorebooks": [],
             "use_web_search": self.search_check.isChecked() if hasattr(self, 'search_check') else False,
-            "use_stream": self.stream_check.isChecked() if hasattr(self, 'stream_check') else False,
             "scenario": "",
         }
         # 世界书
@@ -796,6 +792,7 @@ class LorebookManagerDialog(QDialog):
         import json as _json
         self._json = _json
         self._current = None
+        self._workers = []
         self.setWindowTitle("📚 多世界书管理")
         self.setModal(True)
         self.resize(520, 560)
@@ -926,7 +923,10 @@ class LorebookManagerDialog(QDialog):
             QMessageBox.information(self, "完成", f"✅ 已删除知识包《{name}》")
 
     def ai_book(self):
-        """AI 自动编书：输入主题，联网搜索收集资料，自动生成并保存一本新世界书。"""
+        """AI 自动编书：输入主题，联网搜索收集资料，自动生成并保存一本新世界书。
+
+        耗时 1～2 分钟，放到子线程里跑，界面不冻结。
+        """
         topic, ok = QInputDialog.getText(self,
             "AI 编书",
             "请输入主题（例如：王者荣耀 孙尚香、明日方舟 世界观、某主播的梗）")
@@ -940,24 +940,34 @@ class LorebookManagerDialog(QDialog):
             text=topic)
         book_name = (book_name.strip() if ok2 and book_name.strip() else topic)
 
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            from engine import auto_write_lorebook_from_topic
-            result = auto_write_lorebook_from_topic(topic, book_name=book_name)
-        except Exception as exc:
-            result = {"error": f"{exc}"}
-        finally:
-            QApplication.restoreOverrideCursor()
+        from engine import auto_write_lorebook_from_topic
+        self.btn_ai_book.setEnabled(False)
+        self.btn_ai_book.setText("⏳ AI 编书中...")
+        worker = Worker(
+            lambda: auto_write_lorebook_from_topic(topic, book_name=book_name),
+            parent=self,
+        )
+        worker.done.connect(lambda result: self._on_ai_book_done(book_name, result))
+        self._workers.append(worker)
+        worker.start()
 
+    def _on_ai_book_done(self, book_name, result):
+        self.btn_ai_book.setEnabled(True)
+        self.btn_ai_book.setText("AI 编书")
+        if isinstance(result, dict) and result.get("__worker_error__"):
+            QMessageBox.warning(self, "AI 编书失败", result["__worker_error__"])
+            return
         if not isinstance(result, dict) or result.get("error"):
             QMessageBox.warning(self, "AI 编书失败",
                 (result if isinstance(result, dict) else {}).get("error", "未知错误"))
             return
 
         name = result.get("name") or book_name
-        self.list_w.addItem(name)
+        if not self.list_w.findItems(name, Qt.MatchExactly):
+            self.list_w.addItem(name)
         self.editor.setPlainText(self._json.dumps(result, ensure_ascii=False, indent=2))
         self._current = name
+        self.refresh_list()
         QMessageBox.information(self, "AI 编书",
             "已生成世界书“" + name + "”并保存！\n内容已加载到编辑器，可继续编辑后保存。")
 
@@ -968,17 +978,25 @@ class LorebookManagerDialog(QDialog):
         if not ok or not word.strip():
             return
         word = word.strip()
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            from engine import web_search
-            results = web_search(word, max_results=5)
-        except Exception as exc:
-            results = [{"title": "查询失败", "body": str(exc), "href": ""}]
-        finally:
-            QApplication.restoreOverrideCursor()
+        from engine import web_search
+        self.btn_meme.setEnabled(False)
+        self.btn_meme.setText("⏳ 查询中...")
+        worker = Worker(lambda: web_search(word, max_results=5), parent=self)
+        worker.done.connect(lambda results: self._on_meme_results(word, results))
+        self._workers.append(worker)
+        worker.start()
+
+    def _on_meme_results(self, word, results):
+        self.btn_meme.setEnabled(True)
+        self.btn_meme.setText("🔍 联网查梗")
+        if isinstance(results, dict) and results.get("__worker_error__"):
+            results = [{"title": "查询失败", "body": results["__worker_error__"], "href": ""}]
 
         lines = []
         for i, r in enumerate(results or [], 1):
+            if not isinstance(r, dict):
+                lines.append("%d. %s" % (i, r))
+                continue
             title = (r.get("title") or "").strip()
             body = (r.get("body") or "").strip()
             href = (r.get("href") or "").strip()

@@ -421,7 +421,7 @@ def parse_plain_text_replies(raw_text):
 
 
 
-def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静", user_context="", additional_info="", feedback=""):
+def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静", user_context="", additional_info="", feedback="", extra_options=None):
     config = load_config()
     chat_mode = config.get("chat_mode", "single")
     context_length = config.get("context_length", 4)
@@ -552,9 +552,10 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
     if image_base64:
         user_content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}})
     
-    # ===== 【待办功能一：多世界书+联网查梗 注入】=====
+    # ===== 世界书 / 联网查梗 / 情景模拟 注入 =====
+    extra = extra_options if isinstance(extra_options, dict) else {}
     try:
-        sel_books = config.get("selected_lorebooks", [])
+        sel_books = extra.get("selected_lorebooks") or config.get("selected_lorebooks", [])
         if sel_books:
             book_parts = []
             for bn in sel_books:
@@ -564,11 +565,39 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
             if book_parts:
                 system_prompt += "\n\n【世界书设定】（请将此文件中的设定视为不可违背的事实来帮助理解对话上下文）\n" + "\n\n".join(book_parts)
 
-        if config.get("enable_web_search", False):
-            system_prompt += (
-                "\n\n【联网查梗】网络搜索已启用。若对话中出现你不确定的网络梗,热点事件或生僻词,"
-                "请基于知识推测其含义并在回复中注明推测。若确实无法获取外部信息,请礼貌说明。"
-            )
+        scenario = str(extra.get("scenario") or "").strip()
+        if scenario:
+            scenario_tip = scenario_prompt(scenario)
+            if scenario_tip:
+                system_prompt += "\n\n" + scenario_tip
+
+        use_search = bool(extra.get("use_web_search", config.get("enable_web_search", False)))
+        if use_search:
+            query = (safe_text or "").replace("\n", " ").strip()[:60]
+            search_block = ""
+            if query:
+                try:
+                    hits = web_search(query, max_results=3)
+                except Exception:
+                    hits = []
+                parts = []
+                for h in hits or []:
+                    if isinstance(h, dict):
+                        t = (h.get("title") or "").strip()
+                        b = (h.get("body") or "").strip()
+                        if t or b:
+                            parts.append((t + "：" + b).strip("："))
+                    elif h:
+                        parts.append(str(h))
+                if parts:
+                    search_block = "检索到的最新信息：\n" + "\n".join("- " + p for p in parts)
+            if search_block:
+                system_prompt += "\n\n【联网查梗结果】（这些是刚刚联网搜到的资料，请优先依据它理解梗/热点；与你的记忆冲突时以这里为准）\n" + search_block
+            else:
+                system_prompt += (
+                    "\n\n【联网查梗】网络搜索已启用，但这次没有检索到有用资料。"
+                    "若对话中出现你不确定的网络梗或热点，请基于知识推测其含义并注明推测。"
+                )
     except Exception as e:
         print(f"⚠️ 注入世界书/查梗失败: {e}")
 

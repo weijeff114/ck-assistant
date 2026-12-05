@@ -92,12 +92,18 @@ def start_stage2(additional_info):
     session_name = window.session_combo.currentText()
     user_mood = window.mood_combo.currentText().strip()
     user_context = config.get("session_backgrounds", {}).get(session_name, "")
+    # 界面控件只能在主线程读，先取出来再进子线程
+    try:
+        extra_options = window.get_extra_options()
+    except Exception:
+        extra_options = {}
 
     def stage2_run():
         global is_analyzing
         try:
             result = analyze_chat(current_chat_text, session_name, current_image_base64, 
-                                  user_mood, user_context, additional_info, feedback="")
+                                  user_mood, user_context, additional_info, feedback="",
+                                  extra_options=extra_options)
             bridge.update_ui.emit(result)
         except Exception as e:
             bridge.update_ui.emit({"surface_answer": "分析失败", "replies": [], "best_action": str(e)})
@@ -217,6 +223,10 @@ def handle_regenerate(reason):
 
     is_analyzing = True
     window.show_status("🧠 正在根据您的反馈重写...")
+    try:
+        extra_options = window.get_extra_options()
+    except Exception:
+        extra_options = {}
 
     def regen_run():
         global is_analyzing
@@ -228,7 +238,8 @@ def handle_regenerate(reason):
 
             # 复用上次分析的聊天记录和图片，只替换 feedback
             result = analyze_chat(current_chat_text, session_name, current_image_base64,
-                                  user_mood, user_context, additional_info="", feedback=reason)
+                                  user_mood, user_context, additional_info="", feedback=reason,
+                                  extra_options=extra_options)
             bridge.update_ui.emit(result)
         except Exception as e:
             bridge.update_ui.emit({"surface_answer": "重写失败", "replies": [],

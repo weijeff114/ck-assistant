@@ -39,13 +39,16 @@ python main.py          # 或双击 "2-日常启动（静默版）.bat"
 | 形态 | 启动 | 地址 / 入口 |
 |---|---|---|
 | 桌面悬浮窗 | `python main.py` | 无边框窗口 + 托盘，全局热键 |
-| 网页版 | `python api.py` | <http://localhost:8000> |
-| Galgame 版 | `python api.py` | <http://localhost:8000/galgame> |
+| 网页版 | `python api.py` | <http://127.0.0.1:8000>（默认只听本机） |
+| 网页版（局域网） | `python api.py --lan` | `http://电脑IP:8000/?token=...`（口令见启动日志） |
+| Galgame 版 | `python api.py` | <http://127.0.0.1:8000/galgame> |
 
 桌面版快捷键：`Ctrl+Shift+J` 分析剪贴板、`Ctrl+Shift+S` 截图分析、`Ctrl+Shift+Q` 退出。
 
-> 网页版必须在 `ck_assistant_v3.0` 目录下启动（`api.py` 用相对路径读 `index.html` / `galgame.html`）。
-> 想让手机连，把 `api.py` 监听地址改成 `0.0.0.0`，然后访问 `http://电脑IP:8000`。
+> 网页版必须在 `ck_assistant_v3.0` 目录下启动（`api.py` 用 `__file__` 定位 `index.html` / `galgame.html`）。
+> 默认只监听 `127.0.0.1`，别人的电脑连不上；要让手机访问就加 `--lan`，
+> 启动日志会打印带 `?token=...` 的完整地址，第一次打开后浏览器会用 Cookie 记住口令。
+> 网页里看到的 API Key 是打码的，改设置也不会把真实 Key 覆盖掉。
 
 ## 目录结构
 
@@ -69,6 +72,7 @@ ck_assistant_v1.0/     ┘
 | `main.py` | 桌面版入口（热键、托盘、单实例） |
 | `ui.py` | 桌面版界面（PyQt5 无边框窗口 + 各弹窗） |
 | `ui_settings.py` | 设置面板 |
+| `ui_worker.py` | 子线程封装（联网查梗、AI 编书、提取风格不再卡界面） |
 | `api.py` | FastAPI 后端，给网页版 / Galgame 版用 |
 | `index.html` / `galgame.html` | 网页版 / Galgame 版前端 |
 | `_debug_logger.py` | 全局日志（`engine.py`、`main.py` 都依赖） |
@@ -92,10 +96,27 @@ ck_assistant_v1.0/     ┘
 - **联网搜索靠兜底**：优先走 `duckduckgo_search` 库，部分网络（如校园网）会因 TLS 失败，自动落到 Bing 抓取；兜底拿到的是标题 + 摘要，链接未必能打开。
 - **仅 Windows**：依赖 PyQt5 托盘与 `keyboard` 全局热键，没有跨平台适配。
 - **世界书是 JSON 编辑器**：勾选、新建、AI 编书都能点，但词条内容要手写 JSON，没有表单界面。
+- **没有流式输出**：界面是一次性出三个选项按钮，没有逐字渲染的位置；`engine.stream_reply` 留着没用。
+- **网页版默认只对本机开放**：要手机访问必须 `--lan` 且带口令，口令存在 `~/.cf_assistant/web_token.txt`。
 - **没有自动化测试**：只有 `py_compile` 与手工冒烟。
 - **单一权威**：桌面版把状态放在内存里，进程挂了未保存的分析就没了。
 
 ## 更新日志
+
+### v3.1 修补（2026-12-06）
+
+按一次独立代码审查（P0=0，P1 若干）修的，都是"用着用着会出事"的地方：
+
+- **网页版安全默认**：`api.py` 默认只监听 `127.0.0.1`；要局域网访问加 `--lan`，此时强制口令（`?token=` / `X-Auth-Token` / Cookie）。`GET /api/config` 的 Key 一律打码，打码值写回时自动保留原 Key。CORS 从 `["*"]+credentials` 收紧到不开放跨域。
+- **界面不再假死**：`ui_worker.Worker` 把「联网查梗」「AI 编书」「提取风格」三个同步网络调用挪到子线程，异常也会回到主线程弹提示（原来槽里一抛异常整个进程就 abort）。
+- **`name is not defined`**：`ui_settings.py` 补 `extract_style_from_sample` 的 import —— 原来点「一键提取风格」必崩。
+- **世界书路径穿越**：`engine.get_lorebook_path` 清洗文件名并校验 `realpath` 必须落在 `lorebooks/` 内。
+- **配置不再被默认值污染**：`engine_config` 三处深拷贝（原来 `DEFAULT_CONFIG.copy()` 是浅拷贝，删掉的 provider 会复活）；损坏配置先备份成 `config.json.bak_时间戳` 再回退。
+- **GBK 控制台不再炸**：`engine_config` 启动时把 stdout/stderr 的 `errors` 设为 `replace`，避免异常分支里 `print("❌…")` 再抛 `UnicodeEncodeError` 把错误吞掉。
+- **会话名不再互相覆盖**：`get_session_file` 把空格转下划线并补 6 位哈希，「测试 1」和「测试1」不再共用 `history_测试1.json`；老文件自动复制迁移，原文件保留。
+- **工具行三个开关**：`联网查梗` / `情景` 真正接进 `analyze_chat(extra_options=...)`（原来 `get_extra_options()` 没人调用）；`流式输出` 因界面无增量渲染位置而移除，`engine.stream_reply` 保留待用。
+- **依赖封顶**：`requirements.txt` 每项加上界，避免 `pip install` 哪天装到破坏性大版本。
+- **首次启动脚本**：`1-首次启动（检查环境）.bat` 改为直接 `pip install -r requirements.txt`（原来手写的依赖清单漏了 bs4 / duckduckgo_search）。
 
 ### v3.1（2026-11-24）
 
