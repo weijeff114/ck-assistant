@@ -1,4 +1,4 @@
-# Cf 助手 · ck-assistant
+﻿# Cf 助手 · ck-assistant
 
 把一段聊天记录（或聊天截图）丢进去，让模型告诉你**局势、对方真实意图、好感度、危险等级、以及下一句该怎么回**——一个给自己用的"聊天军师"。
 
@@ -120,7 +120,7 @@ ck_assistant_v1.0/     ┘
 - **脏数据不再让界面崩**：新增 `engine_config._repair_config()`，`sessions: null`、`context_length: "八"`、provider 不是字典这些都会修回合法值（原来界面启动即 `TypeError`）；`engine._load_json_list()` 校验 history/context 形状，坏条目过滤、整份坏文件先备份再用空列表顶上。
 - **`main.py` 三处收拾**：日志固定写到脚本同目录（原来跟着 cwd 跑）；重写任务在主线程先取好会话/心情（原来子线程里读 `QWidget`）；全局热键的退出改为 `app.quit()` + 2 秒看门狗，不再在 keyboard 线程里 `sys.exit()`。
 - **首次启动脚本失败即停**：依赖装不上直接 `exit /b 1`，并加官方源重试，不再带着 ImportError 硬启动。
-- **加了自检脚本**：`python tests/smoke.py`，26 项不联网检查，改完代码跑一遍就知道有没有砸东西。
+- **加了自检脚本**：`python tests/smoke.py`，30 项不联网检查，改完代码跑一遍就知道有没有砸东西。
 
 ### v3.1（2026-11-24）
 

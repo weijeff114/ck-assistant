@@ -133,21 +133,32 @@ def get_lorebook_path(book_name):
     return p
 
 def load_lorebook(book_name="默认"):
-    """读取指定知识包。文件不存在返回空结构。"""
+    """读取指定知识包。文件不存在返回空结构；文件是坏的就备份再给空结构。"""
     p = get_lorebook_path(book_name)
+    empty = {"name": book_name, "description": "", "terms": {}}
     if not os.path.exists(p):
-        return {"name": book_name, "description": "", "terms": {}}
+        return empty
     try:
         with open(p, 'r', encoding='utf-8') as f:
             data = json.load(f)
-        if not isinstance(data, dict):
-            return {"name": book_name, "description": "", "terms": {}}
-        data.setdefault("name", book_name)
-        data.setdefault("description", "")
-        data.setdefault("terms", {})
-        return data
-    except Exception:
-        return {"name": book_name, "description": "", "terms": {}}
+    except Exception as e:
+        backup_corrupt_file(p)
+        print(f"⚠️ 知识包 {os.path.basename(p)} 读取失败（已备份）：{e}")
+        return empty
+    if not isinstance(data, dict):
+        backup_corrupt_file(p)
+        print(f"⚠️ 知识包 {os.path.basename(p)} 结构不对（已备份），已按空书处理")
+        return empty
+    data.setdefault("name", book_name)
+    data.setdefault("description", "")
+    # terms 必须是 str→str 的字典，否则界面里 add/remove 会直接抛异常
+    terms = data.get("terms")
+    if not isinstance(terms, dict):
+        terms = {}
+    data["terms"] = {str(k): str(v) for k, v in terms.items()}
+    if not isinstance(data.get("description"), str):
+        data["description"] = str(data.get("description") or "")
+    return data
 
 def save_lorebook(data):
     """保存知识包。"""
@@ -174,13 +185,19 @@ def list_lorebooks():
 def add_lorebook_term(book_name, term, content):
     """向知识包添加一个词条。"""
     data = load_lorebook(book_name)
-    data["terms"][term] = content
+    terms = data.get("terms")
+    if not isinstance(terms, dict):
+        terms = {}
+    terms[str(term)] = str(content)
+    data["terms"] = terms
     return save_lorebook(data)
 
 def remove_lorebook_term(book_name, term):
     data = load_lorebook(book_name)
-    if term in data["terms"]:
-        del data["terms"][term]
+    terms = data.get("terms")
+    if isinstance(terms, dict):
+        terms.pop(str(term), None)
+    data["terms"] = terms if isinstance(terms, dict) else {}
     return save_lorebook(data)
 
 def delete_lorebook(book_name):
@@ -236,13 +253,7 @@ def search_meme(term, max_results=3):
 
 
 def load_saves(session_name):
-    file_path = get_session_file(session_name, "saves")
-    if not os.path.exists(file_path): return []
-    try:
-        with open(file_path, 'r', encoding='utf-8') as f: return json.load(f)
-    except Exception as e:
-        backup_corrupt_file(file_path)
-        return []
+    return _load_json_list(get_session_file(session_name, "saves"))
 
 def create_save(session_name, note, scene_data):
     saves = load_saves(session_name)

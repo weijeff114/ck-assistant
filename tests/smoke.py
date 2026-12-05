@@ -115,7 +115,20 @@ def main():
     check("history 里的坏条目被过滤", len(records) == 1 and records[0]["input"] == "hi")
     check("老记录自动补 full_input/result", records[0]["full_input"] == "hi" and records[0]["result"] == {})
 
-    # ---------- 7. 引擎 prompt 组装 ----------
+    # ---------- 7. 世界书脏数据 ----------
+    book_path = engine.get_lorebook_path("坏书")
+    with open(book_path, "w", encoding="utf-8") as fh:
+        json.dump({"name": "坏书", "terms": ["不是字典"]}, fh, ensure_ascii=False)
+    book = engine.load_lorebook("坏书")
+    check("知识包 terms 不是字典时被修成空字典", book["terms"] == {})
+    check("坏知识包仍可继续加词条", engine.add_lorebook_term("坏书", "a", "b") and engine.load_lorebook("坏书")["terms"] == {"a": "b"})
+
+    with open(book_path, "w", encoding="utf-8") as fh:
+        fh.write("{ 这不是 json")
+    check("知识包 JSON 坏掉时返回空书", engine.load_lorebook("坏书")["terms"] == {})
+    check("坏知识包被备份", any(n.startswith("坏书.json.bak_") for n in os.listdir(os.path.dirname(book_path))))
+
+    # ---------- 8. 引擎 prompt 组装 ----------
     class FakeClient:
         class chat:
             class completions:
@@ -145,7 +158,7 @@ def main():
     check("情景模拟被注入 prompt", "初次使用" in prompt)
     check("联网查梗结果被注入 prompt", "这是梗的解释" in prompt)
 
-    # ---------- 8. 网页版鉴权 + Key 打码 ----------
+    # ---------- 9. 网页版鉴权 + Key 打码 ----------
     try:
         from fastapi.testclient import TestClient
         client = TestClient(api.app)
@@ -165,7 +178,7 @@ def main():
     except Exception as exc:
         check("网页版鉴权与打码", False, repr(exc))
 
-    # ---------- 9. GUI 构建 ----------
+    # ---------- 10. GUI 构建 ----------
     try:
         from PyQt5.QtWidgets import QApplication
         app = QApplication.instance() or QApplication([])
