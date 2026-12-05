@@ -34,11 +34,13 @@ class BackgroundRequest(BaseModel):
     session_name: str
     background: str
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 @app.get("/")
-async def serve_index(): return FileResponse("index.html")
+async def serve_index(): return FileResponse(os.path.join(BASE_DIR, "index.html"))
 
 @app.get("/galgame")
-async def serve_galgame(): return FileResponse("galgame.html")
+async def serve_galgame(): return FileResponse(os.path.join(BASE_DIR, "galgame.html"))
 
 @app.get("/api/config")
 async def get_config(): return load_config()

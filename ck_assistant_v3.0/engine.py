@@ -89,7 +89,25 @@ def get_lorebook_dir():
     return d
 
 def get_lorebook_path(book_name):
-    return os.path.join(get_lorebook_dir(), f"{book_name or '默认'}.json")
+    """知识包文件路径。
+
+    书名来自用户输入（新建知识包 / JSON 里的 name 字段），必须当成不可信数据：
+    先只取最后一段、去掉路径分隔符和 Windows 非法字符，最后再校验真实路径
+    仍在 lorebooks 目录内，避免写出目录外（或覆盖 config.json）。
+    """
+    d = get_lorebook_dir()
+    raw = str(book_name if book_name else "默认").replace("\\", "/")
+    safe = os.path.basename(raw)
+    safe = _re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", safe).strip(" .")
+    if not safe:
+        safe = "默认"
+    p = os.path.join(d, safe + ".json")
+    try:
+        if not os.path.realpath(p).startswith(os.path.realpath(d) + os.sep):
+            p = os.path.join(d, "默认.json")
+    except Exception:
+        pass
+    return p
 
 def load_lorebook(book_name="默认"):
     """读取指定知识包。文件不存在返回空结构。"""
@@ -738,7 +756,7 @@ def search_ddg(query, max_results=3):
         results.append(f"查梗失败: {str(e)}")
     try:
         from _debug_logger import log
-        log('web_search 返回 %d 条: %r' % (len(results), [r.get("title","")[:30] for r in results[:3]]))
+        log('web_search 返回 %d 条: %r' % (len(results), [str(r)[:30] for r in results[:3]]))
     except Exception:
         pass
     return results if results else ["未找到相关结果"]

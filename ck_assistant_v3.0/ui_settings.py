@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
                              QTableWidgetItem, QHeaderView, QScrollArea, QWidget,
                              QFrame, QListWidget)
 from PyQt5.QtCore import Qt
-from engine import (load_config, save_config, DEFAULT_CONFIG)
+from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample)
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
