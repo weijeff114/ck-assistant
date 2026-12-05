@@ -529,7 +529,11 @@ class CfWindow(QWidget):
         session_name = self.session_combo.currentText()
         records = load_history(session_name)
         for r in records:
-            item = QListWidgetItem(f"🕒 {r['time']}\n📝 {r['input']}")
+            if not isinstance(r, dict):
+                continue
+            when = str(r.get("time") or "")
+            preview = str(r.get("input") or r.get("full_input") or "")[:60]
+            item = QListWidgetItem(f"🕒 {when}\n📝 {preview}")
             item.setData(Qt.UserRole, r)
             self.history_list.addItem(item)
     def load_history_item(self, item):

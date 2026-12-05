@@ -29,8 +29,11 @@ class SafeWriter:
         return 'utf-8'
 
 # 将 print 的内容写入 cf_app_log.txt，不再输出到终端
-sys.stdout = SafeWriter("cf_app_log.txt")
-sys.stderr = SafeWriter("cf_app_log.txt")
+# 用脚本所在目录的绝对路径，从别的目录启动也不会把日志写到奇怪的地方
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_LOG_PATH = os.path.join(_BASE_DIR, "cf_app_log.txt")
+sys.stdout = SafeWriter(_LOG_PATH)
+sys.stderr = SafeWriter(_LOG_PATH)
 # ===============================================================
 
 import pyperclip
@@ -227,15 +230,15 @@ def handle_regenerate(reason):
         extra_options = window.get_extra_options()
     except Exception:
         extra_options = {}
+    # 子线程里不能碰 QWidget，先在主线程取好
+    config = load_config()
+    session_name = window.session_combo.currentText()
+    user_mood = window.mood_combo.currentText().strip()
+    user_context = config.get("session_backgrounds", {}).get(session_name, "")
 
     def regen_run():
         global is_analyzing
         try:
-            config = load_config()
-            session_name = window.session_combo.currentText()
-            user_mood = window.mood_combo.currentText().strip()
-            user_context = config.get("session_backgrounds", {}).get(session_name, "")
-
             # 复用上次分析的聊天记录和图片，只替换 feedback
             result = analyze_chat(current_chat_text, session_name, current_image_base64,
                                   user_mood, user_context, additional_info="", feedback=reason,
@@ -257,8 +260,12 @@ bridge.ask_context.connect(handle_ask_context)
 bridge.update_ui.connect(update_ui_after_analysis)
 
 def quit_app():
+    """全局热键的钩子跑在 keyboard 的线程里，不能在那里 sys.exit()（只杀得掉那个线程）。
+    交给 Qt 主线程退出；再用一个看门狗兜底，避免有模态框时退不干净。"""
+    import os as _os
+    import threading as _threading
+    _threading.Timer(2.0, lambda: _os._exit(0)).start()
     app.quit()
-    sys.exit()
 
 keyboard.add_hotkey('ctrl+shift+j', lambda: bridge.trigger_analysis.emit())
 keyboard.add_hotkey('ctrl+shift+s', lambda: bridge.open_settings.emit())

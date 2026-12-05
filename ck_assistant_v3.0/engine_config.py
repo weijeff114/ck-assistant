@@ -54,6 +54,86 @@ DEFAULT_CONFIG = {
     },
     "personal_style": ""
 }
+def _repair_config(cfg):
+    """把配置里类型不对的字段拉回默认值。
+
+    配置文件是用户能手改的，UI 又假定 sessions 一定是列表、context_length 一定是数字；
+    一个 {"sessions": null} 就能让界面启动即崩，所以这里统一兜住。
+    """
+    defaults = DEFAULT_CONFIG
+
+    def want_str(key):
+        if not isinstance(cfg.get(key), str):
+            cfg[key] = defaults.get(key, "")
+
+    def want_bool(key):
+        if not isinstance(cfg.get(key), bool):
+            cfg[key] = bool(defaults.get(key, False))
+
+    def want_int(key, low, high):
+        value = cfg.get(key)
+        if isinstance(value, bool) or not isinstance(value, int):
+            value = defaults.get(key, low)
+        cfg[key] = max(low, min(high, value))
+
+    # 会话列表：必须是「非空字符串」的列表
+    sessions = cfg.get("sessions")
+    if not isinstance(sessions, list):
+        sessions = []
+    cleaned = [s.strip() for s in sessions if isinstance(s, str) and s.strip()]
+    seen = set()
+    unique = []
+    for s in cleaned:
+        if s not in seen:
+            seen.add(s)
+            unique.append(s)
+    cfg["sessions"] = unique or list(defaults["sessions"])
+
+    want_str("current_session")
+    if cfg["current_session"] not in cfg["sessions"]:
+        cfg["current_session"] = cfg["sessions"][0]
+
+    want_str("current_provider")
+    want_str("personal_style")
+    want_str("chat_mode")
+    want_int("context_length", 0, 50)
+    want_int("input_height", 60, 600)
+    for key in ("unlimited_memory", "enable_mad_style", "enable_madder_style",
+                "enable_offend_style", "enable_web_search"):
+        want_bool(key)
+
+    # provider 表：每项必须是含 base_url/api_key/model 的字典
+    providers = cfg.get("custom_providers")
+    fixed_providers = {}
+    if isinstance(providers, dict):
+        for name, p in providers.items():
+            if not isinstance(name, str) or not name.strip() or not isinstance(p, dict):
+                continue
+            fixed_providers[name] = {
+                "base_url": str(p.get("base_url") or ""),
+                "api_key": str(p.get("api_key") or ""),
+                "model": str(p.get("model") or ""),
+            }
+    cfg["custom_providers"] = fixed_providers or copy.deepcopy(defaults["custom_providers"])
+    if cfg["current_provider"] not in cfg["custom_providers"]:
+        cfg["current_provider"] = next(iter(cfg["custom_providers"]))
+
+    # 两张 str→str 的表
+    for key in ("session_profiles", "session_backgrounds"):
+        table = cfg.get(key)
+        if not isinstance(table, dict):
+            table = {}
+        cfg[key] = {str(k): str(v) for k, v in table.items() if isinstance(k, str)}
+
+    # 勾选的世界书列表
+    books = cfg.get("selected_lorebooks")
+    if not isinstance(books, list):
+        books = []
+    cfg["selected_lorebooks"] = [b for b in books if isinstance(b, str) and b.strip()]
+
+    return cfg
+
+
 def load_config():
     try:
         if not os.path.exists(CONFIG_DIR):
@@ -64,6 +144,8 @@ def load_config():
             return copy.deepcopy(DEFAULT_CONFIG)
         with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
             user_config = json.load(f)
+        if not isinstance(user_config, dict):
+            raise ValueError("配置根节点不是 JSON 对象")
             
         if "cloud" in user_config or "campus" in user_config or "local" in user_config:
             print("🔄 检测到旧版配置，正在自动迁移...")
@@ -81,7 +163,7 @@ def load_config():
                     new_config[key] = user_config[key]
             with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
                 json.dump(new_config, f, indent=4, ensure_ascii=False)
-            return new_config
+            return _repair_config(new_config)
 
         merged_config = copy.deepcopy(DEFAULT_CONFIG)
         for key in merged_config:
@@ -90,7 +172,7 @@ def load_config():
                     merged_config[key].update(user_config[key])
                 else:
                     merged_config[key] = user_config[key]
-        return merged_config
+        return _repair_config(merged_config)
     except Exception as e:
         print(f"❌ 读取配置失败: {e}")
         # 先把损坏的配置备份下来，否则下一次保存会用默认值把它整个覆盖掉

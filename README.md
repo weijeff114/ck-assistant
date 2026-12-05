@@ -98,7 +98,7 @@ ck_assistant_v1.0/     ┘
 - **世界书是 JSON 编辑器**：勾选、新建、AI 编书都能点，但词条内容要手写 JSON，没有表单界面。
 - **没有流式输出**：界面是一次性出三个选项按钮，没有逐字渲染的位置；`engine.stream_reply` 留着没用。
 - **网页版默认只对本机开放**：要手机访问必须 `--lan` 且带口令，口令存在 `~/.cf_assistant/web_token.txt`。
-- **没有自动化测试**：只有 `py_compile` 与手工冒烟。
+- **自检脚本覆盖有限**：`python tests/smoke.py` 能查语法/导入/配置自愈/会话名/历史脏数据/prompt 组装/网页鉴权/GUI 构建，但涉及真实模型的链路仍要手工冒烟。
 - **单一权威**：桌面版把状态放在内存里，进程挂了未保存的分析就没了。
 
 ## 更新日志
@@ -117,6 +117,10 @@ ck_assistant_v1.0/     ┘
 - **工具行三个开关**：`联网查梗` / `情景` 真正接进 `analyze_chat(extra_options=...)`（原来 `get_extra_options()` 没人调用）；`流式输出` 因界面无增量渲染位置而移除，`engine.stream_reply` 保留待用。
 - **依赖封顶**：`requirements.txt` 每项加上界，避免 `pip install` 哪天装到破坏性大版本。
 - **首次启动脚本**：`1-首次启动（检查环境）.bat` 改为直接 `pip install -r requirements.txt`（原来手写的依赖清单漏了 bs4 / duckduckgo_search）。
+- **脏数据不再让界面崩**：新增 `engine_config._repair_config()`，`sessions: null`、`context_length: "八"`、provider 不是字典这些都会修回合法值（原来界面启动即 `TypeError`）；`engine._load_json_list()` 校验 history/context 形状，坏条目过滤、整份坏文件先备份再用空列表顶上。
+- **`main.py` 三处收拾**：日志固定写到脚本同目录（原来跟着 cwd 跑）；重写任务在主线程先取好会话/心情（原来子线程里读 `QWidget`）；全局热键的退出改为 `app.quit()` + 2 秒看门狗，不再在 keyboard 线程里 `sys.exit()`。
+- **首次启动脚本失败即停**：依赖装不上直接 `exit /b 1`，并加官方源重试，不再带着 ImportError 硬启动。
+- **加了自检脚本**：`python tests/smoke.py`，26 项不联网检查，改完代码跑一遍就知道有没有砸东西。
 
 ### v3.1（2026-11-24）
 

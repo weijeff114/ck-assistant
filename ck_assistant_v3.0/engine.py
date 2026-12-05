@@ -19,14 +19,39 @@ from engine_config import (
     load_config, save_config, get_session_file, backup_corrupt_file,
 )
 
-def load_history(session_name):
-    file_path = get_session_file(session_name, "history")
-    if not os.path.exists(file_path): return []
+def _load_json_list(file_path, field_check=None):
+    """读一个「列表型」JSON 文件；形状不对就备份并返回空列表，绝不把脏数据抛给界面。"""
+    if not os.path.exists(file_path):
+        return []
     try:
-        with open(file_path, 'r', encoding='utf-8') as f: return json.load(f)
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
     except Exception as e:
         backup_corrupt_file(file_path)
+        print(f"⚠️ 读取 {os.path.basename(file_path)} 失败（已备份）：{e}")
         return []
+    if not isinstance(data, list):
+        backup_corrupt_file(file_path)
+        print(f"⚠️ {os.path.basename(file_path)} 不是列表（已备份），已按空记录处理")
+        return []
+    if field_check is None:
+        return [x for x in data if isinstance(x, dict)]
+    cleaned = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        if all(key in item for key in field_check):
+            cleaned.append(item)
+    return cleaned
+
+def load_history(session_name):
+    file_path = get_session_file(session_name, "history")
+    records = _load_json_list(file_path, field_check=("time", "input"))
+    # 老记录可能没存 full_input/result，补上默认值，界面就不用到处 if
+    for r in records:
+        r.setdefault("full_input", r.get("input", ""))
+        r.setdefault("result", {})
+    return records
 
 def save_history(chat_text, result, session_name):
     history = load_history(session_name)
@@ -41,22 +66,18 @@ def save_history(chat_text, result, session_name):
     try:
         with open(get_session_file(session_name, "history"), 'w', encoding='utf-8') as f:
             json.dump(history, f, indent=4, ensure_ascii=False)
-    except: pass
+    except Exception as e:
+        print(f"⚠️ 保存历史失败：{e}")
 
 def clear_history(session_name):
     try:
         file_path = get_session_file(session_name, "history")
         if os.path.exists(file_path): os.remove(file_path)
-    except: pass
+    except Exception as e:
+        print(f"⚠️ 清空历史失败：{e}")
 
 def load_context(session_name):
-    file_path = get_session_file(session_name, "context")
-    if not os.path.exists(file_path): return []
-    try:
-        with open(file_path, 'r', encoding='utf-8') as f: return json.load(f)
-    except Exception as e:
-        backup_corrupt_file(file_path)
-        return []
+    return _load_json_list(get_session_file(session_name, "context"))
 
 def save_context(context, context_length, session_name, unlimited):
     if not unlimited:
@@ -67,13 +88,15 @@ def save_context(context, context_length, session_name, unlimited):
     try:
         with open(get_session_file(session_name, "context"), 'w', encoding='utf-8') as f:
             json.dump(context, f, indent=4, ensure_ascii=False)
-    except: pass
+    except Exception as e:
+        print(f"⚠️ 保存上下文失败：{e}")
 
 def clear_context(session_name):
     try:
         file_path = get_session_file(session_name, "context")
         if os.path.exists(file_path): os.remove(file_path)
-    except: pass
+    except Exception as e:
+        print(f"⚠️ 清空上下文失败：{e}")
 
 # =========================================================
 # 【待办1】多世界书（Multi-Lorebook）系统
