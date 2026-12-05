@@ -27,6 +27,13 @@ test_result.txt
 .env
 config.json
 
+# ===== 虚拟环境与编辑器 =====
+.venv/
+venv/
+env/
+.idea/
+.vscode/
+
 # ===== 手工备份与临时脚本 =====
 *.bak
 *.bak_*

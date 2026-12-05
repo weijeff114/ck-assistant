@@ -24,7 +24,7 @@ echo Python 环境正常。
 echo.
 
 echo [2/3] 正在安装依赖（首次运行可能需要1-2分钟，请耐心等待）...
-python -m pip install openai pyperclip keyboard PyQt5 Pillow fastapi uvicorn -i https://pypi.tuna.tsinghua.edu.cn/simple
+python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 if %errorlevel% neq 0 (
     echo.
     echo [警告] 依赖安装过程中出现错误，请检查网络连接！
