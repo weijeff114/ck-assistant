@@ -19,7 +19,8 @@ from engine import (load_config, save_config, DEFAULT_CONFIG, load_history,
                     clear_history, clear_context, extract_style_from_sample)
 from ui_worker import Worker
 _ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot.png")
+MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot-anime.png")
+MASCOT_FLAT_PATH = os.path.join(_ASSET_DIR, "mascot.png")
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
 from theme import APP_QSS
 
@@ -324,7 +325,7 @@ class CfWindow(QWidget):
         self.empty_pic.setAlignment(Qt.AlignCenter)
         if os.path.exists(MASCOT_PATH):
             pix = QPixmap(MASCOT_PATH)
-            self.empty_pic.setPixmap(pix.scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.empty_pic.setPixmap(pix.scaled(176, 176, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         empty_layout.addWidget(self.empty_pic)
         self.empty_title = QLabel("准备好了")
         self.empty_title.setObjectName("emptyTitle")

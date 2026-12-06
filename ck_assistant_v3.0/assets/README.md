@@ -4,7 +4,8 @@
 
 | 文件 | 用途 |
 |---|---|
-| `mascot.png` | 512×512，空态（"准备好了"）里的大图 |
+| `mascot.png` | 512×512，扁平款猫头鹰（图标来源） |
+| `mascot-anime.png` | 512×512，二次元 Q 版（空态大图 / README 头图） |
 | `app-icon.png` / `app-icon-64.png` | 应用图标，窗口标题栏、任务栏、系统托盘都用它 |
 | `chevron.png` | 下拉框箭头（QSS 里的 `image: url(...)`） |
 
@@ -32,3 +33,19 @@ floating dots, sparkles, gradient background, shadow, text, watermark`
 
 调色/抠图流程（一次性脚本，没进仓库）：四角泛洪抠掉白底 → 按 HSV 粗分类成
 "奶油白 / 蓝 / 深藏青"三档硬映射到上面三个色值 → 收边 1px → 裁到内容 → 缩放到 512。
+
+## 二次元 Q 版（mascot-anime.png）
+
+同一套模型出的，提示词：
+
+```
+masterpiece, best quality, anime style, cel shading, chibi, cute, simple clean lines,
+limited palette of cream white, cornflower blue and dark navy,
+half body, looking at viewer, gentle smile, solid pure white background,
+1girl, solo, chibi, owl themed, cream white hair, small owl ear tufts,
+round glasses, cornflower blue hooded cape, big blue eyes, holding a smartphone,
+bookish, clever smile
+```
+
+处理方式：白底泛洪抠图 → 收 1px → 最外圈像素刷成 `#1B2130`（否则深色界面上会有一圈白边）。
+因为细节较多，只用于空态大图（176px）；32px 的图标仍用扁平款。

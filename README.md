@@ -7,10 +7,10 @@
 当前版本：**v3.1**（代码目录仍叫 `ck_assistant_v3.0`，沿用旧路径，免得桌面快捷方式和 bat 失效）。
 
 <p align="center">
-<img src="ck_assistant_v3.0/assets/mascot.png" width="180" alt="吉祥物">
+<img src="ck_assistant_v3.0/assets/mascot-anime.png" width="210" alt="吉祥物">
 </p>
 
-> 吉祥物：一只围着蓝围巾的猫头鹰，配色跟界面同一套（奶白 / 矢车菊蓝 / 深藏青）。
+> 吉祥物：穿着猫头鹰连帽衫的 Q 版小助手（抱着手机，随时帮你看聊天）。配色跟界面同一套：奶白 / 矢车菊蓝 / 深藏青。
 
 ![主界面](ck_assistant_v3.0/docs/main-window.png)
 
@@ -138,7 +138,7 @@ ck_assistant_v1.0/     ┘
 - **首次启动脚本失败即停**：依赖装不上直接 `exit /b 1`，并加官方源重试，不再带着 ImportError 硬启动。
 - **加了自检脚本**：`python tests/smoke.py`，30 项不联网检查，改完代码跑一遍就知道有没有砸东西。
 - **界面重做**：新增 `theme.py`（一套颜色令牌 + 全局 QSS），主窗口和三张贴图对话框统一成深色中性 + 单一蓝色强调；去掉满屏 emoji 与七种荧光色，结果区改成可滚动（回复多了不再互相压叠），两行回复按钮不再被裁字，下拉框箭头换成自绘图标。截图脚本 `python tests/screenshots.py` 可重新生成 `docs/` 里的图。
-- **吉祥物**：加了只围蓝围巾的猫头鹰（`assets/mascot.png`），空态大图、窗口/任务栏/托盘图标都用它；配色直接从 `theme.py` 的令牌取值。
+- **吉祥物**：两只——扁平款猫头鹰（`assets/mascot.png`，用作窗口/任务栏/托盘图标，32px 也清晰）和二次元 Q 版（`assets/mascot-anime.png`，空态大图与 README 头图）；配色都从 `theme.py` 的令牌取值。
 
 ### v3.1（2026-11-24）
 
