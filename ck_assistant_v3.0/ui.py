@@ -18,6 +18,9 @@ from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinear
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
                     clear_history, clear_context, extract_style_from_sample)
 from ui_worker import Worker
+_ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot.png")
+ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
 from theme import APP_QSS
 
 class BackgroundFrame(QFrame):
@@ -57,6 +60,8 @@ class ProfileDialog(QDialog):
         self.setWindowTitle(f"设定对象：{session_name}")
         self.setFixedSize(420, 240)
         self.setStyleSheet(APP_QSS)
+        if os.path.exists(ICON_PATH):
+            self.setWindowIcon(QIcon(ICON_PATH))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 18)
         layout.setSpacing(12)
@@ -308,12 +313,27 @@ class CfWindow(QWidget):
         self.label_content.setWordWrap(True)
         self.label_content.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.label_content.setObjectName("muted")
-        self.label_content.setText(
-            "<div style='text-align: center; padding: 28px 0;'>"
-            "<p style='font-size: 15px; color: #E6E9EF; font-weight: 600; margin-bottom: 6px;'>准备好了</p>"
-            "<p style='font-size: 12px; color: #8A92A3;'>贴一段聊天记录，我给你三个回法</p>"
-            "</div>"
-        )
+        self.label_content.setText("")
+        self.label_content.setVisible(False)
+
+        self.empty_state = QWidget()
+        empty_layout = QVBoxLayout(self.empty_state)
+        empty_layout.setContentsMargins(0, 26, 0, 0)
+        empty_layout.setSpacing(10)
+        self.empty_pic = QLabel()
+        self.empty_pic.setAlignment(Qt.AlignCenter)
+        if os.path.exists(MASCOT_PATH):
+            pix = QPixmap(MASCOT_PATH)
+            self.empty_pic.setPixmap(pix.scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        empty_layout.addWidget(self.empty_pic)
+        self.empty_title = QLabel("准备好了")
+        self.empty_title.setObjectName("emptyTitle")
+        self.empty_title.setAlignment(Qt.AlignCenter)
+        empty_layout.addWidget(self.empty_title)
+        self.empty_sub = QLabel("贴一段聊天记录，我给你三个回法")
+        self.empty_sub.setObjectName("faint")
+        self.empty_sub.setAlignment(Qt.AlignCenter)
+        empty_layout.addWidget(self.empty_sub)
         # 结果区做成可滚动，回复多了也不会把窗口撑破
         self.result_scroll = QScrollArea()
         self.result_scroll.setObjectName("resultScroll")
@@ -325,6 +345,7 @@ class CfWindow(QWidget):
         self.result_layout.setContentsMargins(0, 0, 4, 0)
         self.result_layout.setSpacing(10)
 
+        self.result_layout.addWidget(self.empty_state)
         self.result_layout.addWidget(self.label_content)
 
         self.persona_label = QLabel()
@@ -392,8 +413,9 @@ class CfWindow(QWidget):
 
     def initTray(self):
         self.tray_icon = QSystemTrayIcon(self)
-        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.png")
-        if os.path.exists(icon_path):
+        icon_candidates = [ICON_PATH, os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.png")]
+        icon_path = next((p for p in icon_candidates if os.path.exists(p)), None)
+        if icon_path:
             self.tray_icon.setIcon(QIcon(icon_path))
         else:
             pixmap = QPixmap(64, 64)
@@ -783,6 +805,8 @@ class CfWindow(QWidget):
 </tr>
 </table>
 </div>"""
+        self.empty_state.setVisible(False)
+        self.label_content.setVisible(True)
         self.label_content.setText(html)
         
         self.clear_reply_buttons()

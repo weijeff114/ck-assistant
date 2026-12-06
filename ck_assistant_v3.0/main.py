@@ -32,6 +32,7 @@ class SafeWriter:
 # 用脚本所在目录的绝对路径，从别的目录启动也不会把日志写到奇怪的地方
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _LOG_PATH = os.path.join(_BASE_DIR, "cf_app_log.txt")
+_ICON_PATH = os.path.join(_BASE_DIR, "assets", "app-icon-64.png")
 sys.stdout = SafeWriter(_LOG_PATH)
 sys.stderr = SafeWriter(_LOG_PATH)
 # ===============================================================
@@ -42,6 +43,7 @@ import threading
 import base64
 import io
 from PIL import ImageGrab, Image
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QInputDialog
 from PyQt5.QtCore import QObject, pyqtSignal
 from ui import CfWindow, SettingsDialog
@@ -57,6 +59,8 @@ bridge = ThreadBridge()
 
 install_global_logging()
 app = QApplication(sys.argv)
+if os.path.exists(_ICON_PATH):
+    app.setWindowIcon(QIcon(_ICON_PATH))
 window = CfWindow()
 window.show()
 

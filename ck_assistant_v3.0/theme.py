@@ -174,6 +174,9 @@ QFrame#divider { background: #242A36; border: none; max-height: 1px; min-height:
 QFrame#imagePreview { background: #141821; border: 1px dashed #3A4252; border-radius: 12px; }
 
 /* ---------- 文字层级 ---------- */
+QLabel#emptyTitle { font-size: 15px; font-weight: 600; color: #E6E9EF; }
+QLabel#emptyTitle:disabled { color: #E6E9EF; }
+
 QLabel#appTitle   { font-size: 15px; font-weight: 600; color: #FFFFFF; }
 QLabel#panelTitle { font-size: 13px; font-weight: 600; color: #E6E9EF; }
 QLabel#muted      { color: #8A92A3; font-size: 12px; }
