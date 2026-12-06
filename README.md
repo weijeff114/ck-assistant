@@ -141,7 +141,7 @@ ck_assistant_v1.0/     ┘
 - **脏数据不再让界面崩**：新增 `engine_config._repair_config()`，`sessions: null`、`context_length: "八"`、provider 不是字典这些都会修回合法值（原来界面启动即 `TypeError`）；`engine._load_json_list()` 校验 history/context 形状，坏条目过滤、整份坏文件先备份再用空列表顶上。
 - **`main.py` 三处收拾**：日志固定写到脚本同目录（原来跟着 cwd 跑）；重写任务在主线程先取好会话/心情（原来子线程里读 `QWidget`）；全局热键的退出改为 `app.quit()` + 2 秒看门狗，不再在 keyboard 线程里 `sys.exit()`。
 - **首次启动脚本失败即停**：依赖装不上直接 `exit /b 1`，并加官方源重试，不再带着 ImportError 硬启动。
-- **加了自检脚本**：`python tests/smoke.py`，30 项不联网检查，改完代码跑一遍就知道有没有砸东西。
+- **加了自检脚本**：`python tests/smoke.py`，32 项不联网检查，改完代码跑一遍就知道有没有砸东西。
 - **界面重做**：新增 `theme.py`（一套颜色令牌 + 全局 QSS），主窗口和三张贴图对话框统一成深色中性 + 单一蓝色强调；去掉满屏 emoji 与七种荧光色，结果区改成可滚动（回复多了不再互相压叠），两行回复按钮不再被裁字，下拉框箭头换成自绘图标。截图脚本 `python tests/screenshots.py` 可重新生成 `docs/` 里的图。
 - **吉祥物**：两只——扁平款猫头鹰（`assets/mascot.png`，用作窗口/任务栏/托盘图标，32px 也清晰）和二次元 Q 版（`assets/mascot-anime.png`，空态大图与 README 头图）；配色都从 `theme.py` 的令牌取值。
 - **四张表情**：`mascot-anime/think/happy/sorry.png` 用同一张底图做脸部局部重绘（img2img + 椭圆 mask，denoise 0.62）得到，角色外形不会跑；接线在 `ui.py` 的 `MASCOT_FILES` / `MASCOT_TEXT` 与 `set_mascot(state)`，分析中切"思考"、失败切"抱歉"。
