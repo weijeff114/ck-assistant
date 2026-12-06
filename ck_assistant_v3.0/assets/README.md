@@ -7,7 +7,7 @@
 | `mascot.png` | 512×512，扁平款猫头鹰（图标来源） |
 | `mascot-anime.png` | 512×512，二次元 Q 版，平常状态（空态大图 / README 头图） |
 | `mascot-think.png` | 512×512，思考中（分析进行时） |
-| `mascot-happy.png` | 512×512，高兴（备用，尚未接线） |
+| `mascot-happy.png` | 512×512，高兴（底部浮层：复制成功 / 分析完成 / 重新生成完成） |
 | `mascot-sorry.png` | 512×512，抱歉（出错 / Key 失效） |
 | `app-icon.png` / `app-icon-64.png` | 应用图标，窗口标题栏、任务栏、系统托盘都用它 |
 | `chevron.png` | 下拉框箭头（QSS 里的 `image: url(...)`） |

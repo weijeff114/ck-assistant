@@ -153,6 +153,13 @@ QListWidget#boxed {
     background: #141821; border: 1px solid #262C38; border-radius: 10px; padding: 4px;
 }
 
+QFrame#toast {
+    background: #1F2531;
+    border: 1px solid #2C3342;
+    border-radius: 14px;
+}
+QLabel#toastText { color: #E6E9EF; font-size: 12px; }
+
 QScrollArea#resultScroll { background: transparent; border: none; }
 QScrollArea#resultScroll > QWidget > QWidget { background: transparent; }
 

@@ -12,8 +12,9 @@ from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
                              QFileDialog, QTextBrowser, QTextEdit, QListWidget, 
                              QListWidgetItem, QSlider, QInputDialog, QCheckBox,
                              QTableWidget, QTableWidgetItem, QHeaderView,
-                             QSystemTrayIcon, QMenu, QAction, QScrollArea)
-from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QRectF, QEvent
+                             QSystemTrayIcon, QMenu, QAction, QScrollArea,
+                             QGraphicsOpacityEffect)
+from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QRectF, QEvent, QPropertyAnimation
 from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinearGradient, QIcon, QFont
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
                     clear_history, clear_context, extract_style_from_sample)
@@ -720,6 +721,62 @@ class CfWindow(QWidget):
         save_config(config)
         mode_name = "单聊（一对一）" if config["chat_mode"] == "single" else "水群模式（多人）"
         self.show_status(f"已切换至：{mode_name}")
+    # ---------- 小浮层提示（带吉祥物） ----------
+    def _build_toast(self):
+        self.toast = QFrame(self.container)
+        self.toast.setObjectName("toast")
+        lay = QHBoxLayout(self.toast)
+        lay.setContentsMargins(12, 8, 16, 8)
+        lay.setSpacing(8)
+        self.toast_pic = QLabel()
+        self.toast_pic.setFixedSize(40, 40)
+        self.toast_pic.setAlignment(Qt.AlignCenter)
+        self.toast_text = QLabel("")
+        self.toast_text.setObjectName("toastText")
+        lay.addWidget(self.toast_pic)
+        lay.addWidget(self.toast_text)
+        self.toast.hide()
+        self._toast_anim = QPropertyAnimation(self.toast, b"pos", self)
+        self._toast_timer = QTimer(self)
+        self._toast_timer.setSingleShot(True)
+        self._toast_timer.timeout.connect(self._fade_out_toast)
+
+    def _place_toast(self):
+        if not hasattr(self, "toast"):
+            return
+        c = self.container
+        self.toast.adjustSize()
+        x = (c.width() - self.toast.width()) // 2
+        y = c.height() - self.toast.height() - 44
+        self.toast.move(max(10, x), max(10, y))
+
+    def show_toast(self, text, state="happy", msec=1800):
+        """底部浮出一个小提示，带吉祥物表情。"""
+        if not hasattr(self, "toast"):
+            self._build_toast()
+        path = os.path.join(_ASSET_DIR, MASCOT_FILES.get(state, MASCOT_FILES["idle"]))
+        if os.path.exists(path):
+            pix = QPixmap(path)
+            if not pix.isNull():
+                self.toast_pic.setPixmap(
+                    pix.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.toast_text.setText(text)
+        self._place_toast()
+        end_pos = self.toast.pos()
+        self.toast.move(end_pos.x(), end_pos.y() + 12)
+        self.toast.show()
+        self.toast.raise_()
+        self._toast_anim.stop()
+        self._toast_anim.setDuration(160)
+        self._toast_anim.setStartValue(self.toast.pos())
+        self._toast_anim.setEndValue(end_pos)
+        self._toast_anim.start()
+        self._toast_timer.start(msec)
+
+    def _fade_out_toast(self):
+        if hasattr(self, "toast"):
+            self.toast.hide()
+
     def set_mascot(self, state="idle", title=None, sub=None):
         """切换空态里的吉祥物表情。state: idle / think / happy / sorry"""
         name = MASCOT_FILES.get(state, MASCOT_FILES["idle"])
@@ -758,6 +815,7 @@ class CfWindow(QWidget):
         original_text = btn.text()
         btn.setText("✅ 已复制到剪贴板！")
         QTimer.singleShot(1200, lambda: btn.setText(original_text))
+        self.show_toast("已复制 · 直接粘给对方", "happy", 1600)
 
     def on_regenerate_single(self, text):
         reason, ok = QInputDialog.getText(self, "不满意", "哪里不满意？（例如：太官方了、太长了）")

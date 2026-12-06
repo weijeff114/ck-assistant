@@ -88,6 +88,8 @@ def update_ui_after_analysis(result):
         if window.is_history_open:
             window.refresh_history_list()
         window.show_status("✅ 分析完成！")
+        toast_text = "重新生成完成 · 已存进历史" if result.get("_regenerated") else "分析完成 · 已存进历史"
+        window.show_toast(toast_text, "happy", 2000)
         window.clear_image()
     else:
         window.set_mascot("sorry")
@@ -254,6 +256,8 @@ def handle_regenerate(reason):
             result = analyze_chat(current_chat_text, session_name, current_image_base64,
                                   user_mood, user_context, additional_info="", feedback=reason,
                                   extra_options=extra_options)
+            if isinstance(result, dict):
+                result["_regenerated"] = True
             bridge.update_ui.emit(result)
         except Exception as e:
             bridge.update_ui.emit({"surface_answer": "重写失败", "replies": [],

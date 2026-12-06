@@ -86,6 +86,14 @@ def main():
     app.processEvents()
     print("[%s] main-window-result.png"
           % ("OK" if window.grab().save(os.path.join(DOCS, "main-window-result.png"), "PNG") else "FAIL"))
+
+    # 底部浮层提示
+    window.show_toast("分析完成 · 已存进历史", "happy", 60000)
+    app.processEvents()
+    app.processEvents()
+    print("[%s] state-toast.png"
+          % ("OK" if window.grab().save(os.path.join(DOCS, "state-toast.png"), "PNG") else "FAIL"))
+
     paint(ui.LorebookManagerDialog(window), "lorebook-dialog.png", (540, 600))
     paint(SettingsDialog(window), "settings-dialog.png", (750, 850))
     print("DONE")
