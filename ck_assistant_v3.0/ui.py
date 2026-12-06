@@ -37,6 +37,22 @@ MASCOT_TEXT = {
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
 from theme import APP_QSS
 
+def hi_dpi_pixmap(widget, pix, w, h=None, mode=None):
+    """按设备像素比缩放位图，避免高 DPI（QT_SCALE_FACTOR）下被二次放大糊掉。"""
+    if mode is None:
+        mode = Qt.KeepAspectRatio
+    h = w if h is None else h
+    try:
+        dpr = float(widget.devicePixelRatioF()) or 1.0
+    except Exception:
+        dpr = 1.0
+    if dpr <= 1.0:
+        return pix.scaled(w, h, mode, Qt.SmoothTransformation)
+    out = pix.scaled(int(round(w * dpr)), int(round(h * dpr)), mode, Qt.SmoothTransformation)
+    out.setDevicePixelRatio(dpr)
+    return out
+
+
 class BackgroundFrame(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -338,7 +354,7 @@ class CfWindow(QWidget):
         self.empty_pic.setAlignment(Qt.AlignCenter)
         if os.path.exists(MASCOT_PATH):
             pix = QPixmap(MASCOT_PATH)
-            self.empty_pic.setPixmap(pix.scaled(190, 190, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.empty_pic.setPixmap(hi_dpi_pixmap(self.empty_pic, pix, 190))
         empty_layout.addWidget(self.empty_pic)
         self.empty_title = QLabel("准备好了")
         self.empty_title.setObjectName("emptyTitle")
@@ -764,7 +780,7 @@ class CfWindow(QWidget):
             pix = QPixmap(path)
             if not pix.isNull():
                 self.toast_pic.setPixmap(
-                    pix.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    hi_dpi_pixmap(self.toast_pic, pix, 40))
         self.toast_text.setText(text)
         self._place_toast()
         end_pos = self.toast.pos()
@@ -790,7 +806,7 @@ class CfWindow(QWidget):
             pix = QPixmap(path)
             if not pix.isNull():
                 self.empty_pic.setPixmap(
-                    pix.scaled(190, 190, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    hi_dpi_pixmap(self.empty_pic, pix, 190))
         default_title, default_sub = MASCOT_TEXT.get(state, MASCOT_TEXT["idle"])
         self.empty_title.setText(title or default_title)
         self.empty_sub.setText(sub or default_sub)

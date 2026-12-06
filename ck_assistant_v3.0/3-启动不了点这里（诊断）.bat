@@ -1,31 +1,30 @@
 @echo off
-chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
 set PYTHONUTF8=1
 
 echo ================================================
-echo    Cf åŠ©æ‰‹ v3.1 - å¯åŠ¨è¯Šæ–­
+echo    Cf ÖúÊÖ v3.1 - Æô¶¯Õï¶Ï
 echo ================================================
 echo.
-echo ç›®å½•: %CD%
+echo Ä¿Â¼: %CD%
 echo.
 echo ---- 1. Python ----
 where python
-python -c "import sys, platform; print('ç‰ˆæœ¬:', sys.version); print('è·¯å¾„:', sys.executable); print('ç³»ç»Ÿ:', platform.platform())"
+python -c "import sys, platform; print('°æ±¾:', sys.version); print('Â·¾¶:', sys.executable); print('ÏµÍ³:', platform.platform())"
 echo.
-echo ---- 2. ä¾èµ– ----
-python -c "import importlib;names=['PyQt5','openai','httpx','bs4','duckduckgo_search','pyperclip','keyboard','PIL','fastapi','uvicorn'];[print('  %-18s' % n, getattr(importlib.import_module(n),'__version__','(æ— ç‰ˆæœ¬å·)')) for n in names]"
+echo ---- 2. ÒÀÀµ ----
+python -c "import importlib;names=['PyQt5','openai','httpx','bs4','duckduckgo_search','pyperclip','keyboard','PIL','fastapi','uvicorn'];[print('  %-18s' % n, getattr(importlib.import_module(n),'__version__','(ÎŞ°æ±¾ºÅ)')) for n in names]"
 echo.
-echo ---- 3. æœ€è¿‘ä¸€æ¬¡å¯åŠ¨æ—¥å¿—ï¼ˆcf_app_log.txt æœ«å°¾ï¼‰----
+echo ---- 3. ×î½üÒ»´ÎÆô¶¯ÈÕÖ¾£¨cf_app_log.txt Ä©Î²£©----
 if exist cf_app_log.txt (
     powershell -NoProfile -Command "Get-Content cf_app_log.txt -Tail 30"
 ) else (
-    echo   ï¼ˆæ²¡æœ‰ cf_app_log.txtï¼Œè¯´æ˜ç¨‹åºè¿˜æ²¡è·‘èµ·æ¥è¿‡ï¼‰
+    echo   £¨Ã»ÓĞ cf_app_log.txt£¬ËµÃ÷³ÌĞò»¹Ã»ÅÜÆğÀ´¹ı£©
 )
 echo.
-echo ---- 4. ç›´æ¥å¯åŠ¨ï¼ˆæŠ¥é”™ä¼šæ˜¾ç¤ºåœ¨è¿™é‡Œï¼‰----
+echo ---- 4. Ö±½ÓÆô¶¯£¨±¨´í»áÏÔÊ¾ÔÚÕâÀï£©----
 python launcher.py
 echo.
-echo ä¸Šé¢æ‰€æœ‰å†…å®¹æˆªå›¾å‘ç»™æˆ‘å³å¯ã€‚
+echo ÉÏÃæËùÓĞÄÚÈİ½ØÍ¼·¢¸øÎÒ¼´¿É¡£
 pause

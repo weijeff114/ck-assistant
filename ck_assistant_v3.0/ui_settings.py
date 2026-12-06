@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
 from PyQt5.QtCore import Qt
 from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample)
 from theme import APP_QSS
+from ui import hi_dpi_pixmap
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
