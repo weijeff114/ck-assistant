@@ -692,6 +692,11 @@ class CfWindow(QWidget):
             <li><b>AI 编书</b>：给个主题，自动联网找资料并生成一本知识包</li>
             <li><b>联网查梗</b>：查某个黑话的意思，结果可复制进知识包</li>
         </ul>
+        <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>表情与提示</p>
+        <ul style='margin-top: 0;'>
+            <li>分析时小助手变成<b>思考</b>脸，失败时变成<b>抱歉</b>脸</li>
+            <li>复制成功、分析完成、重新生成完成时，底部会弹一个小提示</li>
+        </ul>
         <p style='color: #5B8CFF; font-weight: 600; margin-bottom: 4px;'>分析结果怎么看</p>
         <ul style='margin-top: 0;'>
             <li><b>表层判断</b>：字面意思；<b>真实意图</b>：最可能的潜台词</li>

@@ -37,6 +37,7 @@
 | **世界书** | 多本知识包（词条 / 热度 / 关系 / 剧情），支持勾选启用、AI 编书、联网查梗 |
 | **情景模拟** | 常见场景模板 + 自定义情景 |
 | **存档** | 会话内多存档，随时回到某个节点 |
+| **表情与提示** | 小助手有平常 / 思考 / 高兴 / 抱歉四种表情；复制成功、分析完成、重新生成完成会弹一个底部浮层 |
 
 ## 快速开始
 
@@ -91,9 +92,13 @@ ck_assistant_v1.0/     ┘
 | `ui_worker.py` | 子线程封装（联网查梗、AI 编书、提取风格不再卡界面） |
 | `api.py` | FastAPI 后端，给网页版 / Galgame 版用 |
 | `index.html` / `galgame.html` | 网页版 / Galgame 版前端 |
+| `theme.py` | 配色令牌 + 全局 QSS（改配色只动这里） |
+| `assets/` | 吉祥物四表情（`mascot*.png`）、窗口图标、下拉箭头 |
+| `docs/` | 界面截图（`tests/screenshots.py` 生成，README 引用） |
 | `_debug_logger.py` | 全局日志（`engine.py`、`main.py` 都依赖） |
 | `requirements.txt` | 依赖清单 |
-| `README.txt` | 面向使用者的详细中文说明（十节，含排错） |
+| `README.txt` | 面向使用者的详细中文说明（十二节，含排错与界面自定义） |
+| `../tests/` | `smoke.py` 自检、`screenshots.py` 重出截图 |
 
 ## 数据存在哪
 
@@ -139,6 +144,8 @@ ck_assistant_v1.0/     ┘
 - **加了自检脚本**：`python tests/smoke.py`，30 项不联网检查，改完代码跑一遍就知道有没有砸东西。
 - **界面重做**：新增 `theme.py`（一套颜色令牌 + 全局 QSS），主窗口和三张贴图对话框统一成深色中性 + 单一蓝色强调；去掉满屏 emoji 与七种荧光色，结果区改成可滚动（回复多了不再互相压叠），两行回复按钮不再被裁字，下拉框箭头换成自绘图标。截图脚本 `python tests/screenshots.py` 可重新生成 `docs/` 里的图。
 - **吉祥物**：两只——扁平款猫头鹰（`assets/mascot.png`，用作窗口/任务栏/托盘图标，32px 也清晰）和二次元 Q 版（`assets/mascot-anime.png`，空态大图与 README 头图）；配色都从 `theme.py` 的令牌取值。
+- **四张表情**：`mascot-anime/think/happy/sorry.png` 用同一张底图做脸部局部重绘（img2img + 椭圆 mask，denoise 0.62）得到，角色外形不会跑；接线在 `ui.py` 的 `MASCOT_FILES` / `MASCOT_TEXT` 与 `set_mascot(state)`，分析中切"思考"、失败切"抱歉"。
+- **底部浮层**：`show_toast(text, state, msec)` 从下往上滑 12px 出现（160ms），1.6–2 秒后消失；复制成功、分析完成、重新生成完成三处触发。注意别用 `QGraphicsOpacityEffect` 做淡入——带图形特效的子控件在父窗口合成时会漏渲染（连 `grab()` 都截不到）。
 
 ### v3.1（2026-11-24）
 
