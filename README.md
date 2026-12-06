@@ -6,6 +6,8 @@
 
 当前版本：**v3.1**（代码目录仍叫 `ck_assistant_v3.0`，沿用旧路径，免得桌面快捷方式和 bat 失效）。
 
+> **下载**：不想 clone 整个仓库的话，直接去 [Releases](https://github.com/weijeff114/ck-assistant/releases/latest) 下 `cf-assistant-v3.1.zip`（1.4 MB，只含当前版本 + 启动脚本 + 说明书，解压即用）。
+
 <p align="center">
 <img src="ck_assistant_v3.0/assets/mascot-anime.png" width="210" alt="吉祥物">
 </p>
