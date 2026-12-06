@@ -1,54 +1,76 @@
 @echo off
 chcp 65001 >nul
-title Cf 助手 v3.1 - 首次运行配置
-color 0B
 cd /d "%~dp0"
+set PYTHONIOENCODING=utf-8
+set PYTHONUTF8=1
 
-echo ====================================
-echo   Cf 助手 v3.1 - 首次运行环境检查
-echo ====================================
+echo ================================================
+echo    Cf 助手 v3.1 - 首次启动（检查环境）
+echo ================================================
 echo.
 
-echo [1/3] 正在检查 Python 环境...
-python --version >nul 2>nul
-if %errorlevel% neq 0 (
-    echo.
-    echo [错误] 未检测到 Python！
-    echo 请先前往 https://www.python.org/downloads/ 下载并安装。
-    echo 安装时务必勾选 "Add Python to PATH" ！
-    echo.
-    pause
-    exit /b 1
-)
-echo Python 环境正常。
-echo.
+where python >nul 2>nul
+if errorlevel 1 goto nopython
 
-echo [2/3] 正在安装依赖（首次运行可能需要1-2分钟，请耐心等待）...
-echo 依赖清单见 requirements.txt，装完会显示 Successfully installed。
+echo [1/3] Python 环境
+python -c "import sys; print('  版本:', sys.version.split()[0]); print('  位置:', sys.executable)"
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)"
+if errorlevel 1 goto oldpython
+
+echo.
+echo [2/3] 安装依赖（第一次要几分钟，耐心等，不要关窗口）
+python -m pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple >nul 2>nul
 python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
-if %errorlevel% neq 0 (
+if errorlevel 1 (
     echo.
-    echo [提示] 清华镜像失败，改用官方源重试一次...
+    echo 清华镜像没成功，换官方源再试一次...
     python -m pip install -r requirements.txt
 )
-if %errorlevel% neq 0 (
-    echo.
-    echo [错误] 依赖没装上，先别启动 —— 否则只会看到一堆 ImportError。
-    echo 常见原因：没联网 / pip 太旧 / 公司代理拦了 pypi。
-    echo 手动重试：python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
-    echo.
-    pause
-    exit /b 1
-)
-echo.
-echo [3/3] 依赖就绪，正在启动 Cf 助手 v3.1...
-echo 如果弹出悬浮窗，说明配置成功！
-echo 注意：关闭此黑框或按 Ctrl+C，程序就会退出。
-echo.
-
-python main.py
+if errorlevel 1 goto pipfail
 
 echo.
-echo Cf 助手已退出。
-echo 如果本次运行正常，以后请双击 2-日常启动（静默版）.bat 启动！
+echo [3/3] 检查关键依赖
+python -c "import PyQt5, openai, httpx, bs4, duckduckgo_search, pyperclip, keyboard, PIL, fastapi, uvicorn; print('  依赖齐全')"
+if errorlevel 1 goto depfail
+
+echo.
+echo 环境没问题，正在启动窗口...
+echo 提示：这个黑窗口要一直开着，关掉它程序也会跟着退出。
+echo.
+python launcher.py
+echo.
+echo 程序已退出。如果上面有红色报错，截图发给我。
 pause
+exit /b 0
+
+:nopython
+echo [错误] 这个电脑上没找到 python 命令。
+echo.
+echo   1. 去 https://www.python.org/downloads/ 下载 Python 3.10 或更高版本
+echo   2. 安装时务必勾选 "Add python.exe to PATH"
+echo   3. 装完重启命令提示符，再双击本脚本
+echo.
+pause
+exit /b 1
+
+:oldpython
+echo [错误] Python 版本太低，需要 3.9 以上。请装新版 Python 后重试。
+echo.
+pause
+exit /b 1
+
+:pipfail
+echo [错误] 依赖安装失败。常见原因：
+echo   1. 网络问题（挂代理，或换手机热点再试）
+echo   2. Python 版本太新或太旧
+echo 把上面的红字截图发给我，我帮你看看。
+echo.
+pause
+exit /b 1
+
+:depfail
+echo [错误] 依赖没有装全，启动会失败。
+echo 把上面的报错截图发给我。
+echo.
+pause
+exit /b 1

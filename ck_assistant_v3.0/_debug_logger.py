@@ -20,10 +20,11 @@ def _make_logger():
         fmt = logging.Formatter('%(asctime)s [%(levelname)s] %(message)s')
         fh.setFormatter(fmt)
         logger.addHandler(fh)
-        # 同时镜像到控制台，方便在线观察
-        ch = logging.StreamHandler()
-        ch.setFormatter(fmt)
-        logger.addHandler(ch)
+        # 同时镜像到控制台，方便在线观察；pythonw 下 stderr 是 None，跳过
+        if getattr(sys, "stderr", None) is not None:
+            ch = logging.StreamHandler()
+            ch.setFormatter(fmt)
+            logger.addHandler(ch)
     return logger
 
 logger = _make_logger()
