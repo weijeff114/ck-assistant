@@ -5,7 +5,10 @@
 | 文件 | 用途 |
 |---|---|
 | `mascot.png` | 512×512，扁平款猫头鹰（图标来源） |
-| `mascot-anime.png` | 512×512，二次元 Q 版（空态大图 / README 头图） |
+| `mascot-anime.png` | 512×512，二次元 Q 版，平常状态（空态大图 / README 头图） |
+| `mascot-think.png` | 512×512，思考中（分析进行时） |
+| `mascot-happy.png` | 512×512，高兴（备用，尚未接线） |
+| `mascot-sorry.png` | 512×512，抱歉（出错 / Key 失效） |
 | `app-icon.png` / `app-icon-64.png` | 应用图标，窗口标题栏、任务栏、系统托盘都用它 |
 | `chevron.png` | 下拉框箭头（QSS 里的 `image: url(...)`） |
 
@@ -56,3 +59,17 @@ holding a smartphone, upper body, bookish, clever smile
 3. 底部按角色高度做平滑淡出（从 80% 起，高斯模糊 3px），解决半身像底部像被切一刀的问题
 
 因为细节较多，只用于空态大图（190px）；32px 的图标仍用扁平款 `mascot.png`。
+
+## 表情差分怎么出的
+
+不能用文生图重新抽，否则角色会变一个人。正确做法是**局部重绘（img2img + mask）**：
+
+1. 底图用 `mascot-anime.png` 的来源（u_owlhood_amber.png）
+2. 在脸上画一个椭圆 mask（1024 图里约 `(300,430)-(740,740)`），高斯模糊 18px 做羽化
+3. `POST /sdapi/v1/img2img`，`inpainting_fill: 1`、`denoising_strength: 0.62`、`inpaint_full_res: false`，prompt 只描述表情：
+   - 思考：`thoughtful expression, looking up, half lidded amber eyes, small pursed mouth`
+   - 高兴：`happy expression, big open smile, bright amber eyes, small blush`
+   - 抱歉：`apologetic expression, worried eyebrows, small wavy mouth, sorry look`
+4. 出图后走同一套抠图 → 描边 → 底部淡出（`build_mascots.py`）
+
+只重绘脸的好处：兜帽、手机、配色、构图全部原样保留，四张图看起来才是同一个角色。

@@ -21,6 +21,18 @@ from ui_worker import Worker
 _ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot-anime.png")
 MASCOT_FLAT_PATH = os.path.join(_ASSET_DIR, "mascot.png")
+MASCOT_FILES = {
+    "idle": "mascot-anime.png",
+    "think": "mascot-think.png",
+    "happy": "mascot-happy.png",
+    "sorry": "mascot-sorry.png",
+}
+MASCOT_TEXT = {
+    "idle": ("准备好了", "贴一段聊天记录，我给你三个回法"),
+    "think": ("正在看这段聊天…", "通常 10–30 秒，取决于模型速度"),
+    "happy": ("看完了", "下面就是判断和三个回法"),
+    "sorry": ("这次没看成", "检查一下 API Key 或网络，再点一次"),
+}
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
 from theme import APP_QSS
 
@@ -708,6 +720,20 @@ class CfWindow(QWidget):
         save_config(config)
         mode_name = "单聊（一对一）" if config["chat_mode"] == "single" else "水群模式（多人）"
         self.show_status(f"已切换至：{mode_name}")
+    def set_mascot(self, state="idle", title=None, sub=None):
+        """切换空态里的吉祥物表情。state: idle / think / happy / sorry"""
+        name = MASCOT_FILES.get(state, MASCOT_FILES["idle"])
+        path = os.path.join(_ASSET_DIR, name)
+        if os.path.exists(path):
+            pix = QPixmap(path)
+            if not pix.isNull():
+                self.empty_pic.setPixmap(
+                    pix.scaled(190, 190, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        default_title, default_sub = MASCOT_TEXT.get(state, MASCOT_TEXT["idle"])
+        self.empty_title.setText(title or default_title)
+        self.empty_sub.setText(sub or default_sub)
+        self.empty_state.setVisible(True)
+
     def show_status(self, text, is_error=False):
         color = "#FF6B6B" if is_error else "#37C98B"
         self.hint_label.setText(text)

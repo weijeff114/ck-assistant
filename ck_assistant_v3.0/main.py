@@ -90,6 +90,7 @@ def update_ui_after_analysis(result):
         window.show_status("✅ 分析完成！")
         window.clear_image()
     else:
+        window.set_mascot("sorry")
         window.show_error_dialog(result.get("best_action", "未知错误"))
     is_analyzing = False
 
@@ -104,6 +105,8 @@ def start_stage2(additional_info):
         extra_options = window.get_extra_options()
     except Exception:
         extra_options = {}
+
+    window.set_mascot("think")
 
     def stage2_run():
         global is_analyzing
@@ -199,6 +202,8 @@ def _impl_body():
     is_analyzing = True
     window.show_status("🧠 军师正在评估局势...")
 
+    window.set_mascot("think")
+
     def stage1_run():
         try:
             check_result = detect_missing_context(current_chat_text, session_name)
@@ -239,6 +244,8 @@ def handle_regenerate(reason):
     session_name = window.session_combo.currentText()
     user_mood = window.mood_combo.currentText().strip()
     user_context = config.get("session_backgrounds", {}).get(session_name, "")
+
+    window.set_mascot("think", "正在重写…", "同样的聊天，换个说法")
 
     def regen_run():
         global is_analyzing

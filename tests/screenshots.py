@@ -70,6 +70,17 @@ DEMO = {
 
 def main():
     window = paint(ui.CfWindow(), "main-window.png", (600, 940))
+
+    # 三个表情状态
+    for state, name in (("think", "state-think.png"), ("sorry", "state-sorry.png")):
+        window.set_mascot(state)
+        app.processEvents()
+        app.processEvents()
+        ok = window.grab().save(os.path.join(DOCS, name), "PNG")
+        print("[%s] %s" % ("OK" if ok else "FAIL", name))
+    window.set_mascot("idle")
+    app.processEvents()
+
     window.update_data(DEMO)
     app.processEvents()
     app.processEvents()
