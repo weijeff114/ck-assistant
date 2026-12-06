@@ -36,16 +36,23 @@ floating dots, sparkles, gradient background, shadow, text, watermark`
 
 ## 二次元 Q 版（mascot-anime.png）
 
-同一套模型出的，提示词：
+去掉了眼镜，瞳色换成猫头鹰式的琥珀金。提示词：
 
 ```
 masterpiece, best quality, anime style, cel shading, chibi, cute, simple clean lines,
-limited palette of cream white, cornflower blue and dark navy,
-half body, looking at viewer, gentle smile, solid pure white background,
-1girl, solo, chibi, owl themed, cream white hair, small owl ear tufts,
-round glasses, cornflower blue hooded cape, big blue eyes, holding a smartphone,
-bookish, clever smile
+limited palette of cream white, cornflower blue, dark navy and warm amber,
+looking at viewer, gentle smile, solid pure white background,
+1girl, solo, chibi, wearing an owl hooded cape, the hood has two owl ear tufts
+and two big round owl eye markings, cream white hair, big amber eyes, golden iris,
+holding a smartphone, upper body, bookish, clever smile
 ```
 
-处理方式：白底泛洪抠图 → 收 1px → 最外圈像素刷成 `#1B2130`（否则深色界面上会有一圈白边）。
-因为细节较多，只用于空态大图（176px）；32px 的图标仍用扁平款。
+负向里必须写：`glasses, eyewear, spectacles, goggles, sunglasses, blue eyes, red eyes, green eyes,`
+`multiple characters, character sheet, grid, collage, shadow, gradient background`
+
+处理方式（`postprocess_anime.py` 同逻辑）：
+1. 纯白底泛洪抠图 → 收 1px
+2. 最外圈像素刷成 `#1B2130`（否则深色界面上有一圈白边）
+3. 底部按角色高度做平滑淡出（从 80% 起，高斯模糊 3px），解决半身像底部像被切一刀的问题
+
+因为细节较多，只用于空态大图（190px）；32px 的图标仍用扁平款 `mascot.png`。

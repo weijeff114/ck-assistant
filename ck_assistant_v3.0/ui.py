@@ -325,7 +325,7 @@ class CfWindow(QWidget):
         self.empty_pic.setAlignment(Qt.AlignCenter)
         if os.path.exists(MASCOT_PATH):
             pix = QPixmap(MASCOT_PATH)
-            self.empty_pic.setPixmap(pix.scaled(176, 176, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.empty_pic.setPixmap(pix.scaled(190, 190, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         empty_layout.addWidget(self.empty_pic)
         self.empty_title = QLabel("准备好了")
         self.empty_title.setObjectName("emptyTitle")
