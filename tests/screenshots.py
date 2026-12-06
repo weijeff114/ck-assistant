@@ -10,6 +10,9 @@
 import os
 import sys
 
+# 和 main.py 保持一致：界面默认放大 1.35 倍（改这里记得同步）
+os.environ.setdefault("QT_SCALE_FACTOR", "1.35")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "ck_assistant_v3.0")

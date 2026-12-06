@@ -45,7 +45,7 @@ import io
 from PIL import ImageGrab, Image
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QInputDialog
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt5.QtCore import QObject, pyqtSignal, Qt
 from ui import CfWindow, SettingsDialog
 from engine import analyze_chat, load_config, save_history, clear_context, detect_missing_context
 
@@ -58,10 +58,39 @@ class ThreadBridge(QObject):
 bridge = ThreadBridge()
 
 install_global_logging()
+
+# 高 DPI 屏（笔记本 2K/4K、Windows 缩放 125%/150%）上，默认的 1:1 渲染会让
+# 界面显得很小。这两行必须在 QApplication 创建之前设置，Qt 才会按系统缩放
+# 把 QSS 里的 px 当成「逻辑像素」放大。
+try:
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+except Exception:
+    pass
+
+# 界面整体放大倍数：笔记本 2K 屏上 13px 的字太小，默认放大 1.35 倍。
+# 想更大/更小：改 config.json 的 "ui_scale"，或设环境变量 CF_UI_SCALE=1.5
+# （必须在 QApplication 创建之前写进环境，Qt 只会读一次）
+try:
+    _ui_scale = float(os.environ.get("CF_UI_SCALE") or
+                      (load_config().get("ui_scale") or 1.35))
+except Exception:
+    _ui_scale = 1.35
+_ui_scale = max(1.0, min(2.0, _ui_scale))
+os.environ["QT_SCALE_FACTOR"] = ("%g" % _ui_scale)
+
 app = QApplication(sys.argv)
 if os.path.exists(_ICON_PATH):
     app.setWindowIcon(QIcon(_ICON_PATH))
 window = CfWindow()
+# 小屏 / 高缩放下别让窗口超出屏幕（超出的部分会被裁掉，看起来像界面坏了）
+try:
+    _avail = app.primaryScreen().availableGeometry()
+    _w = min(window.width(), _avail.width() - 40)
+    _h = min(window.height(), _avail.height() - 40)
+    if _w != window.width() or _h != window.height():
+        window.resize(_w, _h)
+except Exception:
+    pass
 window.show()
 # 启动成功标记：启动脚本用它判断窗口到底有没有起来
 try:

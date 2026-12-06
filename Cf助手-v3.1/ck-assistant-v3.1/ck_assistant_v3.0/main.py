@@ -63,6 +63,12 @@ if os.path.exists(_ICON_PATH):
     app.setWindowIcon(QIcon(_ICON_PATH))
 window = CfWindow()
 window.show()
+# 启动成功标记：启动脚本用它判断窗口到底有没有起来
+try:
+    with open(os.path.join(_BASE_DIR, ".cf_started"), "w", encoding="utf-8") as _f:
+        _f.write("ok")
+except Exception:
+    pass
 
 is_analyzing = False
 current_chat_text = "" 
