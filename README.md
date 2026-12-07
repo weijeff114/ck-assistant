@@ -83,6 +83,13 @@ python main.py          # 或双击 "2-日常启动（静默版）.bat"
 > 启动日志会打印带 `?token=...` 的完整地址，第一次打开后浏览器会用 Cookie 记住口令。
 > 网页里看到的 API Key 是打码的，改设置也不会把真实 Key 覆盖掉。
 
+### 测试
+
+```bash
+python tests/smoke.py        # 56 项不联网自检（配置/GUI/接口）
+pip install pytest && python -m pytest tests -q   # 20 个规则层单元测试
+```
+
 ## 目录结构
 
 ```

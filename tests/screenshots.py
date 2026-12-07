@@ -83,7 +83,7 @@ def states_sheet():
         ("mascot-smug.png", "得意", "好感高"),
         ("mascot-worried.png", "担心", "危险高"),
         ("mascot-sorry.png", "抱歉", "出错"),
-        ("mascot-wink.png", "已复制", "复制成功"),
+        ("mascot-wink.png", "眨眼", "复制成功"),
     ]
     bg = (15, 18, 24)
     card = (22, 26, 34)
