@@ -1,4 +1,4 @@
-﻿# Cf 助手 · ck-assistant
+# Cf 助手 · ck-assistant
 
 把一段聊天记录（或聊天截图）丢进去，让模型告诉你**局势、对方真实意图、好感度、危险等级、以及下一句该怎么回**——一个给自己用的"聊天军师"。
 
@@ -7,6 +7,8 @@
 当前版本：**v3.1**（代码目录仍叫 `ck_assistant_v3.0`，沿用旧路径，免得桌面快捷方式和 bat 失效）。
 
 > **下载**：不想 clone 整个仓库的话，直接去 [Releases](https://github.com/weijeff114/ck-assistant/releases/latest) 下 `cf-assistant-v3.1.zip`（1.4 MB，只含当前版本 + 启动脚本 + 说明书，解压即用）。
+>
+> 连 Python 都不想装？下 `cf-assistant-v3.1-exe.zip`（约 70 MB，单文件 `Cf助手.exe`，双击即用，无需任何环境）。这是 PyInstaller 打的未签名包，Windows 首次运行会弹「已保护你的电脑」——点「更多信息 → 仍要运行」即可；这是未签名程序的通用提示，不是报毒。介意的话用源码版。
 
 <p align="center">
 <img src="ck_assistant_v3.0/assets/mascot-anime.png" width="210" alt="吉祥物">

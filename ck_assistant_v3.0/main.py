@@ -30,7 +30,17 @@ class SafeWriter:
 
 # 将 print 的内容写入 cf_app_log.txt，不再输出到终端
 # 用脚本所在目录的绝对路径，从别的目录启动也不会把日志写到奇怪的地方
-_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# 打包成 exe 后 __file__ 指向临时解包目录，日志要落到 LOCALAPPDATA 才不会丢
+if getattr(sys, "frozen", False):
+    _BASE_DIR = os.path.join(
+        os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "CfAssistant"
+    )
+    try:
+        os.makedirs(_BASE_DIR, exist_ok=True)
+    except Exception:
+        _BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _LOG_PATH = os.path.join(_BASE_DIR, "cf_app_log.txt")
 _ICON_PATH = os.path.join(_BASE_DIR, "assets", "app-icon-64.png")
 sys.stdout = SafeWriter(_LOG_PATH)
