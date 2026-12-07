@@ -220,6 +220,36 @@ def main():
     except Exception as exc:
         check("界面缩放/字号", False, repr(exc))
 
+    # ---------- 13. 重试 / 超时 / 流式进度 / 历史单条删除 ----------
+    try:
+        import inspect
+
+        check("请求超时放宽到 60 秒", float(engine.API_TIMEOUT) >= 60)
+        r429 = type("E", (Exception,), {})
+        e429 = r429("429 Too Many Requests")
+        e401 = r429("401 Unauthorized")
+
+        class _Status(Exception):
+            status_code = 429
+
+        class _Auth(Exception):
+            status_code = 401
+
+        check("429 会重试", engine._is_retryable(_Status("429")) is True)
+        check("401 不重试", engine._is_retryable(_Auth("401")) is False)
+        params = inspect.signature(engine.analyze_chat).parameters
+        check("analyze_chat 支持进度回调", "on_progress" in params and "on_retry" in params)
+
+        engine.save_history("待删的第一条", {"replies": []}, "删除测试")
+        engine.save_history("待删的第二条", {"replies": []}, "删除测试")
+        n0 = len(engine.load_history("删除测试"))
+        ok = engine.delete_history_item("删除测试", 0)
+        after = engine.load_history("删除测试")
+        check("单条历史可以删除", ok is True and len(after) == n0 - 1, f"{n0}->{len(after)}")
+        check("删除越界返回 False", engine.delete_history_item("删除测试", 99) is False)
+    except Exception as exc:
+        check("重试/流式/历史删除", False, repr(exc))
+
     shutil.rmtree(tmp, ignore_errors=True)
     return finish()
 

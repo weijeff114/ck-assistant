@@ -13,11 +13,12 @@ from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
                              QListWidgetItem, QSlider, QInputDialog, QCheckBox,
                              QTableWidget, QTableWidgetItem, QHeaderView,
                              QSystemTrayIcon, QMenu, QAction, QScrollArea,
-                             QGraphicsOpacityEffect)
+                             QGraphicsOpacityEffect,
+                             QSizePolicy)
 from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QRectF, QEvent, QPropertyAnimation
 from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinearGradient, QIcon, QFont
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
-                    clear_history, clear_context, extract_style_from_sample)
+                    clear_history, clear_context, extract_style_from_sample, delete_history_item)
 from ui_worker import Worker
 _ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot-anime.png")
@@ -374,6 +375,11 @@ class CfWindow(QWidget):
         self.advice_label.setObjectName("advice")
         self.result_layout.addWidget(self.advice_label)
 
+        # 结果区变窄时（例如打开历史面板）允许富文本重新排版，而不是被裁掉
+        for _lb in (self.label_content, self.persona_label, self.advice_label):
+            _lb.setMinimumWidth(0)
+            _lb.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
         self.replies_container_layout = QVBoxLayout()
         self.replies_container_layout.setSpacing(8)
         self.result_layout.addLayout(self.replies_container_layout)
@@ -413,13 +419,27 @@ class CfWindow(QWidget):
         self.title_his = QLabel("历史记录")
         self.title_his.setObjectName("panelTitle")
         history_layout.addWidget(self.title_his)
+        self.hist_search = QLineEdit()
+        self.hist_search.setPlaceholderText("搜索历史（关键词 / 日期）")
+        self.hist_search.setClearButtonEnabled(True)
+        self.hist_search.textChanged.connect(lambda _t: self.refresh_history_list())
+        history_layout.addWidget(self.hist_search)
         self.history_list = QListWidget()
+        self.history_list.setWordWrap(True)
         self.history_list.itemClicked.connect(self.load_history_item)
-        history_layout.addWidget(self.history_list)
-        btn_clear_hist = QPushButton("清空历史")
-        btn_clear_hist.setObjectName("danger")
+        history_layout.addWidget(self.history_list, 1)
+        row_hist = QHBoxLayout()
+        btn_del_one = QPushButton("删除选中")
+        btn_del_one.setObjectName("danger")
+        btn_del_one.setCursor(Qt.PointingHandCursor)
+        btn_del_one.clicked.connect(self.delete_selected_history)
+        btn_clear_hist = QPushButton("清空")
+        btn_clear_hist.setObjectName("ghost")
+        btn_clear_hist.setCursor(Qt.PointingHandCursor)
         btn_clear_hist.clicked.connect(self.clear_all_history)
-        history_layout.addWidget(btn_clear_hist)
+        row_hist.addWidget(btn_del_one, 1)
+        row_hist.addWidget(btn_clear_hist)
+        history_layout.addLayout(row_hist)
         main_outer_layout.addWidget(self.history_panel)
 
         self.apply_background(config.get("background_image", ""))
@@ -599,13 +619,21 @@ class CfWindow(QWidget):
         self.history_list.clear()
         session_name = self.session_combo.currentText()
         records = load_history(session_name)
-        for r in records:
+        query = ""
+        if hasattr(self, "hist_search"):
+            query = (self.hist_search.text() or "").strip().lower()
+        for idx, r in enumerate(records):
             if not isinstance(r, dict):
                 continue
             when = str(r.get("time") or "")
-            preview = str(r.get("input") or r.get("full_input") or "")[:60]
-            item = QListWidgetItem(f"🕒 {when}\n📝 {preview}")
+            preview = str(r.get("input") or r.get("full_input") or "")
+            if query:
+                hay = (when + " " + preview + " " + str(r.get("full_input") or "")).lower()
+                if query not in hay:
+                    continue
+            item = QListWidgetItem(f"{when}\n{preview[:60]}")
             item.setData(Qt.UserRole, r)
+            item.setData(Qt.UserRole + 1, idx)
             self.history_list.addItem(item)
     def load_history_item(self, item):
         record = item.data(Qt.UserRole)
@@ -613,6 +641,23 @@ class CfWindow(QWidget):
             self.input_box.setText(record.get("full_input", ""))
             self.update_data(record.get("result", {}))
             self.show_status("已加载历史记录")
+    def delete_selected_history(self):
+        item = self.history_list.currentItem()
+        if item is None:
+            self.show_status("先选中一条历史记录")
+            return
+        idx = item.data(Qt.UserRole + 1)
+        reply = QMessageBox.question(
+            self, "确认", "删除这一条历史记录？", QMessageBox.Yes | QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+        if delete_history_item(self.session_combo.currentText(), idx):
+            self.refresh_history_list()
+            self.show_status("这一条已删除")
+        else:
+            self.show_status("删除失败，看 cf_app_log.txt")
+
     def clear_all_history(self):
         reply = QMessageBox.question(self, "确认", "确定要清空当前会话的历史记录吗？", QMessageBox.Yes | QMessageBox.No)
         if reply == QMessageBox.Yes:
@@ -782,6 +827,15 @@ class CfWindow(QWidget):
         if hasattr(self, "toast"):
             self.toast.hide()
 
+    def update_progress(self, chars, tail=""):
+        """流式接收中：把空态副标题换成已收到的字数，让人看到它在动。"""
+        if getattr(self, "_mascot_state", "") != "think":
+            return
+        t = f"已收到 {chars:,} 字…"
+        if tail:
+            t = f"{t}　{tail}"
+        self.empty_sub.setText(t)
+
     def set_mascot(self, state="idle", title=None, sub=None):
         """切换空态里的吉祥物表情。state: idle / think / happy / sorry"""
         name = MASCOT_FILES.get(state, MASCOT_FILES["idle"])
@@ -792,6 +846,7 @@ class CfWindow(QWidget):
                 self.empty_pic.setPixmap(
                     hi_dpi_pixmap(self.empty_pic, pix, 190))
         default_title, default_sub = MASCOT_TEXT.get(state, MASCOT_TEXT["idle"])
+        self._mascot_state = state
         self.empty_title.setText(title or default_title)
         self.empty_sub.setText(sub or default_sub)
         self.empty_state.setVisible(True)
@@ -910,7 +965,9 @@ class CfWindow(QWidget):
             row_layout = QHBoxLayout()
             row_layout.setSpacing(8)
             
-            btn = QPushButton()
+            btn = QLabel()
+            btn.setWordWrap(True)
+            btn.setAttribute(Qt.WA_Hover, True)
             btn.setCursor(Qt.PointingHandCursor)
             
             if style == "冒犯型":
@@ -926,10 +983,11 @@ class CfWindow(QWidget):
             if prediction:
                 display_text += f"\n→ 预测对方：{prediction}"
 
-            btn.setMinimumHeight(68)
+            btn.setMinimumHeight(60)
             btn.setText(display_text)
             btn.setProperty("reply_text", text)
-            btn.clicked.connect(lambda checked, b=btn: self._copy_reply(b))
+            btn.setToolTip("点一下复制这条")
+            btn.mousePressEvent = lambda _ev, b=btn: self._copy_reply(b)
             row_layout.addWidget(btn, stretch=1)
 
             btn_bad = QPushButton("↻")
@@ -937,7 +995,7 @@ class CfWindow(QWidget):
             btn_bad.setFixedSize(40, 40)
             btn_bad.setCursor(Qt.PointingHandCursor)
             btn_bad.setToolTip("不满意，重写这一条")
-            btn_bad.clicked.connect(lambda checked, t=text: self.on_regenerate_single(t))
+            btn_bad.clicked.connect(lambda checked=False, t=text: self.on_regenerate_single(t))
             row_layout.addWidget(btn_bad)
             
             self.replies_container_layout.addLayout(row_layout)

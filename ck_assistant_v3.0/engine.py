@@ -69,6 +69,24 @@ def save_history(chat_text, result, session_name):
     except Exception as e:
         print(f"⚠️ 保存历史失败：{e}")
 
+def delete_history_item(session_name, index):
+    """删掉某一条历史（按存档里的顺序），返回是否删成功。"""
+    records = load_history(session_name)
+    try:
+        idx = int(index)
+    except Exception:
+        return False
+    if idx < 0 or idx >= len(records):
+        return False
+    records.pop(idx)
+    try:
+        with open(get_session_file(session_name, "history"), "w", encoding="utf-8") as f:
+            json.dump(records, f, indent=4, ensure_ascii=False)
+        return True
+    except Exception as exc:
+        print("delete_history_item 失败:", exc)
+        return False
+
 def clear_history(session_name):
     try:
         file_path = get_session_file(session_name, "history")
@@ -282,6 +300,79 @@ def clear_saves(session_name):
         if os.path.exists(file_path): os.remove(file_path)
     except: pass
 
+# ---------------- 网络层：超时、分级重试、流式 ----------------
+API_TIMEOUT = 60.0          # 长聊天很容易超过 30 秒，提到 60
+MAX_ATTEMPTS = 3            # 1 次正常 + 2 次退避重试
+
+
+class ApiError(Exception):
+    """已经翻译成人话的接口错误，界面直接显示 str(e)。"""
+
+
+def _is_retryable(exc):
+    """限流、服务端 5xx、超时、连接中断值得重试；401/403/404/400 重试也没用。"""
+    low = (type(exc).__name__ + " " + str(exc)).lower()
+    fatal = ("401", "403", "404", "invalid api key", "incorrect api key",
+             "authentication", "permission", "notfound", "model_not_found")
+    if any(k in low for k in fatal):
+        return False
+    retry = ("429", "ratelimit", "rate limit", "500", "502", "503", "504",
+             "529", "overloaded", "timeout", "timed out", "connection", "network")
+    return any(k in low for k in retry)
+
+
+def _retry(fn, on_retry=None, attempts=MAX_ATTEMPTS):
+    """跑 fn()，可重试的错误按 1.5s / 3s 退避；最终失败抛 ApiError(人话)。"""
+    import time as _t
+
+    last = None
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except ApiError:
+            raise
+        except Exception as exc:
+            last = exc
+            if attempt >= attempts - 1 or not _is_retryable(exc):
+                raise ApiError(explain_api_error(exc)) from exc
+            delay = 1.5 * (2 ** attempt)
+            try:
+                if on_retry:
+                    on_retry(attempt + 1, delay, explain_api_error(exc))
+                _t.sleep(delay)
+            except Exception:
+                pass
+    raise ApiError(explain_api_error(last))
+
+
+def _complete(messages, temperature=0.85, on_chunk=None):
+    """发一次对话请求。给了 on_chunk 就走流式，逐段回调，返回完整文本。"""
+    client, model_name = get_client()
+    if on_chunk:
+        stream = client.chat.completions.create(
+            model=model_name, messages=messages, temperature=temperature, stream=True
+        )
+        parts = []
+        for chunk in stream:
+            piece = ""
+            try:
+                if chunk and getattr(chunk, "choices", None):
+                    piece = getattr(chunk.choices[0].delta, "content", "") or ""
+            except Exception:
+                piece = ""
+            if piece:
+                parts.append(piece)
+                try:
+                    on_chunk("".join(parts))
+                except Exception:
+                    pass
+        return "".join(parts)
+    resp = client.chat.completions.create(
+        model=model_name, messages=messages, temperature=temperature
+    )
+    return resp.choices[0].message.content
+
+
 def get_client():
     config = load_config()
     provider_name = config.get("current_provider", "DeepSeek-官方")
@@ -299,8 +390,8 @@ def get_client():
         client = OpenAI(
         base_url=base_url,
         api_key=api_key,
-        timeout=30.0,
-        http_client=_httpx.Client(trust_env=False, timeout=30.0),
+        timeout=API_TIMEOUT,
+        http_client=_httpx.Client(trust_env=False, timeout=API_TIMEOUT),
         )
         return client, model_name
     except Exception as e:
@@ -500,7 +591,7 @@ def parse_plain_text_replies(raw_text):
 
 
 
-def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静", user_context="", additional_info="", feedback="", extra_options=None):
+def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静", user_context="", additional_info="", feedback="", extra_options=None, on_progress=None, on_retry=None):
     config = load_config()
     chat_mode = config.get("chat_mode", "single")
     context_length = config.get("context_length", 4)
@@ -694,17 +785,9 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
         messages.append({"role": "user", "content": f"对方说：{safe_text}"})
     
     try:
-        response = None
-        for _attempt in range(2):
-            try:
-                response = client.chat.completions.create(model=model_name, messages=messages, temperature=0.85)
-                break
-            except Exception as _exc:
-                if _attempt == 1:
-                    raise
-                import time as _t
-                _t.sleep(1)
-        raw_content = response.choices[0].message.content
+        raw_content = _retry(
+            lambda: _complete(messages, 0.85, on_progress), on_retry=on_retry
+        )
         try:
             result = json.loads(clean_json(raw_content))
             # 【增强兜底】即使 JSON 解析“成功”,若 replies 不是含多个元素的列表,视为伪 JSON,
@@ -764,7 +847,25 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
         err_msg = repr(e) + "\n" + traceback.format_exc()
         if "localhost" in str(getattr(client, 'base_url', '')) or "127.0.0.1" in str(getattr(client, 'base_url', '')):
             err_msg = "请检查本地模型服务是否已启动。" + " 原始错误: " + repr(e)
-        return {"surface_answer": "分析失败", "surface_probs": {"错误": 100}, "deep_intents": {"无法连接": 100}, "affinity_score": 50, "danger_level": 0, "best_action": err_msg, "action_advice": "无", "replies": [{"style": "稳妥型", "text": "稍后再试。"}]}
+        if isinstance(e, ApiError):
+            friendly = str(e)
+        else:
+            friendly = explain_api_error(e)
+        try:
+            from _debug_logger import log as _log
+            _log("analyze_chat 失败: " + friendly)
+        except Exception:
+            pass
+        return {
+            "surface_answer": "分析失败",
+            "surface_probs": {"错误": 100},
+            "deep_intents": {"无法连接": 100},
+            "affinity_score": 50,
+            "danger_level": 0,
+            "best_action": friendly,
+            "action_advice": "先按上面的提示排查；点「设置 → 测试连接」能直接看出是哪一种。",
+            "replies": [{"style": "稳妥型", "text": "稍后再试。"}],
+        }
 
 
 # =========================================================
@@ -796,25 +897,12 @@ def lorebook_prompt_for(book_name="默认", max_terms=20):
 
 def ask_model(system, user, temperature=0.8):
     """统一的模型调用封装,返回模型回复文本。"""
-    client, model_name = get_client()
-    response = None
-    for _attempt in range(2):
-        try:
-            response = client.chat.completions.create(
-                model=model_name,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                temperature=temperature,
-            )
-            break
-        except Exception as _exc:
-            if _attempt == 1:
-                raise
-            import time as _t
-            _t.sleep(1)
-    return response.choices[0].message.content
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+    text = _retry(lambda: _complete(messages, temperature))
+    return text
 
 def stable_json_loads(text):
     """稳定的 JSON 解析：清洗围栏+提取大括号块,失败返回 None。"""

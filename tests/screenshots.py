@@ -97,6 +97,13 @@ def main():
     print("[%s] state-toast.png"
           % ("OK" if window.grab().save(os.path.join(DOCS, "state-toast.png"), "PNG") else "FAIL"))
 
+    try:
+        window.toggle_history()
+        app.processEvents()
+        paint(window, "history-panel.png")
+        window.toggle_history()
+    except Exception as exc:
+        print("[FAIL] history-panel.png", exc)
     paint(ui.LorebookManagerDialog(window), "lorebook-dialog.png", (540, 600))
     dlg_settings = SettingsDialog(window)
     paint(dlg_settings, "settings-dialog.png", (750, 850))

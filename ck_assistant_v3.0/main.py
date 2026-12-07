@@ -54,6 +54,7 @@ class ThreadBridge(QObject):
     trigger_analysis = pyqtSignal()
     ask_context = pyqtSignal(str)
     update_ui = pyqtSignal(dict)
+    stream_progress = pyqtSignal(int)
 
 bridge = ThreadBridge()
 
@@ -161,6 +162,25 @@ is_analyzing = False
 current_chat_text = "" 
 current_image_base64 = None
 
+
+def _emit_progress(full_text):
+    """模型边生成边回调：只把「已收到多少字」转给界面，JSON 原文不往外贴。"""
+    try:
+        bridge.stream_progress.emit(len(full_text or ""))
+    except Exception:
+        pass
+
+
+def _emit_retry(attempt, delay, reason):
+    """重试提示：临时把副标题换成「第 N 次重试」。"""
+    try:
+        bridge.stream_progress.emit(-attempt)
+        from _debug_logger import log as _log
+        _log("请求失败将重试第 %d 次（%.1fs 后）：%s" % (attempt, delay, reason))
+    except Exception:
+        pass
+
+
 def open_settings():
     dialog = SettingsDialog(window)
     dialog.exec_()
@@ -168,9 +188,9 @@ def open_settings():
 def handle_ask_context(question):
     global is_analyzing
     text, ok = QInputDialog.getText(window, "补充情报", 
-        f"🤔 军师提问：{question}\n\n请补充简短背景（直接回车可跳过）：")
+        f"军师提问：{question}\n\n请补充简短背景（直接回车可跳过）：")
     additional_info = text.strip() if ok and text.strip() else ""
-    window.show_status("⏳ 情报已补充，正在生成回复...")
+    window.show_status("情报已补充，正在生成回复...")
     start_stage2(additional_info)
 
 def update_ui_after_analysis(result):
@@ -180,7 +200,7 @@ def update_ui_after_analysis(result):
         save_history(current_chat_text, result, window.session_combo.currentText())
         if window.is_history_open:
             window.refresh_history_list()
-        window.show_status("✅ 分析完成！")
+        window.show_status("分析完成")
         toast_text = "重新生成完成 · 已存进历史" if result.get("_regenerated") else "分析完成 · 已存进历史"
         window.show_toast(toast_text, "happy", 2000)
         window.clear_image()
@@ -206,9 +226,11 @@ def start_stage2(additional_info):
     def stage2_run():
         global is_analyzing
         try:
-            result = analyze_chat(current_chat_text, session_name, current_image_base64, 
+            result = analyze_chat(current_chat_text, session_name, current_image_base64,
                                   user_mood, user_context, additional_info, feedback="",
-                                  extra_options=extra_options)
+                                  extra_options=extra_options,
+                                  on_progress=_emit_progress,
+                                  on_retry=_emit_retry)
             bridge.update_ui.emit(result)
         except Exception as e:
             bridge.update_ui.emit({"surface_answer": "分析失败", "replies": [], "best_action": str(e)})
@@ -348,7 +370,9 @@ def handle_regenerate(reason):
             # 复用上次分析的聊天记录和图片，只替换 feedback
             result = analyze_chat(current_chat_text, session_name, current_image_base64,
                                   user_mood, user_context, additional_info="", feedback=reason,
-                                  extra_options=extra_options)
+                                  extra_options=extra_options,
+                                  on_progress=_emit_progress,
+                                  on_retry=_emit_retry)
             if isinstance(result, dict):
                 result["_regenerated"] = True
             bridge.update_ui.emit(result)
@@ -366,6 +390,16 @@ bridge.open_settings.connect(open_settings)
 bridge.trigger_analysis.connect(trigger_analysis)
 bridge.ask_context.connect(handle_ask_context)
 bridge.update_ui.connect(update_ui_after_analysis)
+
+
+def _on_stream_progress(value):
+    if value >= 0:
+        window.update_progress(value)
+    else:
+        window.update_progress(0, "第 %d 次重试中…" % (-value))
+
+
+bridge.stream_progress.connect(_on_stream_progress)
 
 def quit_app():
     """全局热键的钩子跑在 keyboard 的线程里，不能在那里 sys.exit()（只杀得掉那个线程）。

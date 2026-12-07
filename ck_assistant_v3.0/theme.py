@@ -98,32 +98,32 @@ QPushButton#iconClose:hover { background: rgba(255, 107, 107, 0.18); color: #FF6
 QPushButton#danger { color: #FF6B6B; border-color: rgba(255, 107, 107, 0.35); }
 QPushButton#danger:hover { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.55); }
 
-QPushButton#reply {
+QPushButton#reply, QLabel#reply {
     text-align: left; padding: 12px 14px; border-radius: 10px;
     background: #1B2029; border: 1px solid #2E3441; color: #D5DCEA;
     font-size: 13px;
 }
-QPushButton#reply:hover { background: #212836; border-color: #3A4252; color: #FFFFFF; }
-QPushButton#replyAccent {
+QPushButton#reply:hover, QLabel#reply:hover { background: #212836; border-color: #3A4252; color: #FFFFFF; }
+QPushButton#replyAccent, QLabel#replyAccent {
     text-align: left; padding: 12px 14px; border-radius: 10px;
     background: rgba(91, 140, 255, 0.10); border: 1px solid rgba(91, 140, 255, 0.35); color: #BFD2FF;
     font-size: 13px;
 }
-QPushButton#replyAccent:hover { background: rgba(91, 140, 255, 0.18); border-color: #5B8CFF; color: #FFFFFF; }
+QPushButton#replyAccent:hover, QLabel#replyAccent:hover { background: rgba(91, 140, 255, 0.18); border-color: #5B8CFF; color: #FFFFFF; }
 
-QPushButton#replyDanger {
+QPushButton#replyDanger, QLabel#replyDanger {
     text-align: left; padding: 12px 14px; border-radius: 10px;
     background: rgba(255, 107, 107, 0.08); border: 1px solid rgba(255, 107, 107, 0.30); color: #FFB3B3;
     font-size: 13px;
 }
-QPushButton#replyDanger:hover { background: rgba(255, 107, 107, 0.16); border-color: #FF6B6B; color: #FFFFFF; }
+QPushButton#replyDanger:hover, QLabel#replyDanger:hover { background: rgba(255, 107, 107, 0.16); border-color: #FF6B6B; color: #FFFFFF; }
 
-QPushButton#replyMad {
+QPushButton#replyMad, QLabel#replyMad {
     text-align: left; padding: 12px 14px; border-radius: 10px;
     background: rgba(168, 120, 255, 0.08); border: 1px solid rgba(168, 120, 255, 0.28); color: #D7C2FF;
     font-size: 13px;
 }
-QPushButton#replyMad:hover { background: rgba(168, 120, 255, 0.16); border-color: #A878FF; color: #FFFFFF; }
+QPushButton#replyMad:hover, QLabel#replyMad:hover { background: rgba(168, 120, 255, 0.16); border-color: #A878FF; color: #FFFFFF; }
 
 /* ---------- 输入类 ---------- */
 QTextEdit, QPlainTextEdit, QLineEdit {
