@@ -263,6 +263,12 @@ def _build_pet():
     w.analyze_requested.connect(_analyze_clipboard)
     w.hidden.connect(_hide_pet)
     w.quit_requested.connect(_quit_from_pet)
+    try:
+        from _debug_logger import log as _log
+
+        _log('桌宠已创建 scale=%s pos=%s' % (cfg.get('pet_scale'), cfg.get('pet_pos')), level='info')
+    except Exception:
+        pass
     return w
 
 

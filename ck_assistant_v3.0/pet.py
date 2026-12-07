@@ -95,25 +95,50 @@ class PetWindow(QWidget):
 
     # ---------------- 位置
 
-    def _move_to(self, pos):
-        screen = QApplication.primaryScreen()
-        area = screen.availableGeometry() if screen else None
-        if pos and len(pos) == 2:
-            x, y = int(pos[0]), int(pos[1])
-        else:
-            x = (area.right() - self.width() - 60) if area else 100
-            y = (area.bottom() - self.height() - 120) if area else 100
-        x, y = self._clamp(x, y)
-        self.move(x, y)
+    def _screens(self):
+        try:
+            return [s.availableGeometry() for s in QApplication.screens() if s]
+        except Exception:
+            return []
 
-    def _clamp(self, x, y):
-        screen = QApplication.primaryScreen()
-        if not screen:
-            return x, y
-        area = screen.availableGeometry()
-        x = max(area.left() - MARGIN, min(x, area.right() - self.width() + MARGIN))
-        y = max(area.top() - MARGIN, min(y, area.bottom() - self.height() + MARGIN))
-        return x, y
+    def _best_area(self, x, y):
+        areas = self._screens()
+        if not areas:
+            return None
+        for a in areas:
+            if a.contains(QPoint(int(x), int(y))):
+                return a
+        return areas[0]
+
+    def _move_to(self, pos):
+        """有存过的位置就恢复，但必须落在某块屏幕里，否则回到右下角。"""
+        self._apply_size()
+        x = y = None
+        if pos and len(pos) == 2:
+            try:
+                cx, cy = int(pos[0]), int(pos[1])
+            except Exception:
+                cx = cy = None
+            if cx is not None:
+                hit = None
+                for a in self._screens():
+                    if a.contains(QPoint(cx + self.width() // 2, cy + self.height() // 2)):
+                        hit = a
+                        break
+                if hit is not None:
+                    x, y = cx, cy
+        if x is None:
+            area = self._screens()[0] if self._screens() else None
+            if area is None:
+                x, y = 100, 100
+            else:
+                x = area.right() - self.width() - 40
+                y = area.bottom() - self.height() - 40
+        area = self._best_area(x + self.width() // 2, y + self.height() // 2)
+        if area is not None:
+            x = max(area.left(), min(x, area.right() - self.width() + 1))
+            y = max(area.top(), min(y, area.bottom() - self.height() + 1))
+        self.move(int(x), int(y))
 
     def position(self):
         return [self.x(), self.y()]
@@ -165,9 +190,10 @@ class PetWindow(QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform, True)
 
         bob = math.sin(self._phase) * 2.0 if not self._dragging else 0.0
-        cy = BUBBLE_H + side / 2.0 + bob
+        ball_h = max(20, self.height() - BUBBLE_H)
+        radius = min(side, ball_h) / 2.0 - 3
         cx = side / 2.0
-        radius = side / 2.0 - 4
+        cy = BUBBLE_H + ball_h / 2.0 + bob
 
         # 球体：深色底 + 蓝色描一圈，思考时描边变亮
         ring = QColor(91, 140, 255, 210) if self._busy else QColor(46, 53, 68, 235)
@@ -183,9 +209,14 @@ class PetWindow(QWidget):
             clip.addEllipse(QRectF(cx - radius + 1, cy - radius + 1, (radius - 1) * 2, (radius - 1) * 2))
             p.save()
             p.setClipPath(clip)
-            inner = int(radius * 2.9)
+            dpr = self.devicePixelRatioF() or 1.0
+            inner = int(radius * 2.9 * dpr)
             scaled = pm.scaled(inner, inner, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            p.drawPixmap(int(cx - scaled.width() / 2), int(cy - scaled.height() * 0.44), scaled)
+            scaled.setDevicePixelRatio(dpr)
+            p.drawPixmap(
+                QPoint(int(cx - scaled.width() / dpr / 2), int(cy - scaled.height() / dpr * 0.44)),
+                scaled,
+            )
             p.restore()
 
         # 思考中的小圆点
