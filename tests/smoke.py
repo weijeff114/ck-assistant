@@ -192,6 +192,20 @@ def main():
     except Exception as exc:
         check("GUI 构建", False, repr(exc))
 
+
+    # ---------- 11. 测试连接 / 单实例 ----------
+    try:
+        ok, msg = engine.probe_provider("http://127.0.0.1:9/v1", "sk-test", "m", timeout=1)
+        check("测试连接：连不上时给出人话", ok is False and "连不上" in msg, msg)
+        ok, msg = engine.probe_provider("api.deepseek.com/v1", "sk-test", "m", timeout=1)
+        check("测试连接：地址缺协议头会拦下来", ok is False and "http" in msg, msg)
+        ok, msg = engine.probe_provider("https://api.deepseek.com/v1", "", "m", timeout=1)
+        check("测试连接：空 Key 会拦下来", ok is False and "Key" in msg, msg)
+        src = open(os.path.join(APP_DIR, "main.py"), encoding="utf-8").read()
+        check("单实例锁已接入", "QLocalServer" in src and "_SINGLE_KEY" in src)
+    except Exception as exc:
+        check("测试连接/单实例", False, repr(exc))
+
     shutil.rmtree(tmp, ignore_errors=True)
     return finish()
 

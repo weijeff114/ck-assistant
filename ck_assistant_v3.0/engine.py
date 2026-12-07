@@ -306,6 +306,51 @@ def get_client():
     except Exception as e:
         raise ValueError(f"初始化 API 客户端失败：{e}")
 
+def explain_api_error(exc):
+    """把 SDK 抛出来的异常翻成人话，给「测试连接」和错误提示复用。"""
+    name = type(exc).__name__
+    msg = str(exc)
+    low = (name + " " + msg).lower()
+    if "authentication" in low or "401" in low or "invalid api key" in low or "incorrect api key" in low:
+        return "Key 无效或没有权限（401）"
+    if "permission" in low or "403" in low:
+        return "没有权限（403）：%s" % msg[:120]
+    if "notfound" in low or "404" in low or "model_not_found" in low or "does not exist" in low:
+        return "模型名或地址不对（404）：%s" % msg[:120]
+    if "ratelimit" in low or "429" in low or "insufficient" in low or "quota" in low or "balance" in low:
+        return "被限流或余额不足（429）：%s" % msg[:120]
+    if "connection" in low or "timeout" in low or "timed out" in low or "ssl" in low or "network" in low:
+        return "连不上服务器：检查网络、代理或 API 地址"
+    if "400" in low or "badrequest" in low:
+        return "请求被拒绝（400）：%s" % msg[:120]
+    return "%s：%s" % (name, msg[:140])
+
+
+def probe_provider(base_url, api_key, model_name, timeout=15.0):
+    """用一次极小的请求验证「地址 + Key + 模型名」，返回 (是否成功, 说明)，不抛异常。"""
+    base_url = _re.sub(r"\s+", "", str(base_url or ""))
+    if not base_url.startswith(("http://", "https://")):
+        return False, "地址必须以 http:// 或 https:// 开头"
+    if not str(api_key or "").strip():
+        return False, "Key 是空的"
+    model_name = str(model_name or "").strip() or "deepseek-chat"
+    try:
+        client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout,
+                        max_retries=0,
+                        http_client=_httpx.Client(trust_env=False, timeout=timeout))
+    except Exception as exc:
+        return False, "创建客户端失败：%s" % exc
+    try:
+        client.chat.completions.create(
+            model=model_name,
+            messages=[{"role": "user", "content": "ping"}],
+            max_tokens=1,
+        )
+        return True, "连接正常，模型「%s」可用" % model_name
+    except Exception as exc:
+        return False, explain_api_error(exc)
+
+
 def clean_json(text):
     """提取并清理一段可能包裹在 markdown 或解释文字中的 JSON 字符串。
 

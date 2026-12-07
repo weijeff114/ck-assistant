@@ -12,9 +12,9 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
                              QTableWidgetItem, QHeaderView, QScrollArea, QWidget,
                              QFrame, QListWidget)
 from PyQt5.QtCore import Qt
-from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample)
-from theme import APP_QSS
-from ui import hi_dpi_pixmap
+from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample,
+                    probe_provider)
+from theme import APP_QSS, hi_dpi_pixmap
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
@@ -77,10 +77,25 @@ class SettingsDialog(QDialog):
         right_layout.addRow("API Key:", key_layout)
         right_layout.addRow("模型名称:", self.input_provider_model)
         
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+        self.btn_test_conn = QPushButton("测试连接")
+        self.btn_test_conn.setObjectName("chip")
+        self.btn_test_conn.setCursor(Qt.PointingHandCursor)
+        self.btn_test_conn.setMinimumHeight(40)
+        self.btn_test_conn.clicked.connect(self.test_connection)
         btn_save_provider = QPushButton("保存当前配置")
         btn_save_provider.setObjectName("primary")
         btn_save_provider.clicked.connect(self.save_provider)
-        right_layout.addRow(btn_save_provider)
+        btn_row.addWidget(self.btn_test_conn)
+        btn_row.addWidget(btn_save_provider, stretch=1)
+        right_layout.addRow(btn_row)
+
+        self.test_label = QLabel("")
+        self.test_label.setWordWrap(True)
+        self.test_label.setMinimumHeight(18)
+        self.test_label.setObjectName("faint")
+        right_layout.addRow(self.test_label)
         provider_layout.addLayout(right_layout, stretch=2)
         tabs.addTab(provider_tab, "API 配置管理")
 
@@ -296,6 +311,52 @@ class SettingsDialog(QDialog):
             return
         self.style_input.setPlainText(str(result or ""))
         QMessageBox.information(self, "成功", "风格提取完成！请点击下方的“保存所有设置”按钮生效。")
+    # ---------------- 测试连接 ----------------
+    def test_connection(self):
+        """用当前表单里填的地址/Key/模型发一个最小请求，不保存也能测。"""
+        url = self.input_provider_base.text().strip()
+        key = self.input_provider_key.text().strip()
+        model = self.input_provider_model.text().strip()
+        if not url:
+            self._set_test_result("先填 API 地址", False)
+            return
+        if not key:
+            self._set_test_result("先填 API Key", False)
+            return
+        from ui_worker import Worker
+        self.btn_test_conn.setEnabled(False)
+        self.btn_test_conn.setText("测试中…")
+        self._set_test_result("正在连接 %s …" % url, None)
+        if not hasattr(self, "_workers"):
+            self._workers = []
+        worker = Worker(lambda: probe_provider(url, key, model), parent=self)
+        worker.done.connect(self._on_test_done)
+        self._workers.append(worker)
+        worker.start()
+
+    def _on_test_done(self, result):
+        self.btn_test_conn.setEnabled(True)
+        self.btn_test_conn.setText("测试连接")
+        if isinstance(result, dict) and result.get("__worker_error__"):
+            self._set_test_result("测试失败：%s" % result["__worker_error__"], False)
+            return
+        try:
+            ok, msg = result
+        except Exception:
+            self._set_test_result(str(result), False)
+            return
+        self._set_test_result(msg, bool(ok))
+
+    def _set_test_result(self, text, ok):
+        self.test_label.setText(text)
+        if ok is True:
+            color = "#37C98B"
+        elif ok is False:
+            color = "#FF6B6B"
+        else:
+            color = "#8A92A3"
+        self.test_label.setStyleSheet("color: %s;" % color)
+
     def update_context_label(self, value):
         self.context_label.setText(f"当前记忆轮数：{value} 轮")
         self.context_label.setObjectName("muted")

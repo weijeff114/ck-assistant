@@ -81,6 +81,42 @@ os.environ["QT_SCALE_FACTOR"] = ("%g" % _ui_scale)
 app = QApplication(sys.argv)
 if os.path.exists(_ICON_PATH):
     app.setWindowIcon(QIcon(_ICON_PATH))
+
+
+def _mark_started():
+    """写启动成功标记，脚本靠它判断窗口有没有起来。"""
+    try:
+        with open(os.path.join(_BASE_DIR, ".cf_started"), "w", encoding="utf-8") as _f:
+            _f.write("ok")
+    except Exception:
+        pass
+
+
+# ---------------- 单实例：已经有窗口在跑就把它叫到前台，自己退出 ----------------
+_SINGLE_KEY = "cf-assistant-" + (os.environ.get("USERNAME") or "default")
+from PyQt5.QtNetwork import QLocalSocket, QLocalServer
+
+_probe = QLocalSocket()
+_probe.connectToServer(_SINGLE_KEY)
+if _probe.waitForConnected(300):
+    _probe.write(b"show")
+    _probe.flush()
+    _probe.waitForBytesWritten(300)
+    _probe.disconnectFromServer()
+    _mark_started()          # 视为启动成功：已有实例在跑，脚本不用报错
+    try:
+        from _debug_logger import log
+        log("检测到已有实例在运行，本次启动已退出，并把窗口叫到前台")
+    except Exception:
+        pass
+    sys.exit(0)
+
+_local_server = QLocalServer()
+try:
+    QLocalServer.removeServer(_SINGLE_KEY)   # 清掉上次异常退出留下的名字
+except Exception:
+    pass
+_local_server.listen(_SINGLE_KEY)
 window = CfWindow()
 # 小屏 / 高缩放下别让窗口超出屏幕（超出的部分会被裁掉，看起来像界面坏了）
 try:
@@ -92,12 +128,26 @@ try:
 except Exception:
     pass
 window.show()
-# 启动成功标记：启动脚本用它判断窗口到底有没有起来
-try:
-    with open(os.path.join(_BASE_DIR, ".cf_started"), "w", encoding="utf-8") as _f:
-        _f.write("ok")
-except Exception:
-    pass
+_mark_started()
+
+
+def _focus_existing():
+    """第二个实例点开时，把已有窗口叫到前台。"""
+    try:
+        while _local_server.hasPendingConnections():
+            conn = _local_server.nextPendingConnection()
+            try:
+                conn.close()
+            except Exception:
+                pass
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+    except Exception:
+        pass
+
+
+_local_server.newConnection.connect(_focus_existing)
 
 is_analyzing = False
 current_chat_text = "" 

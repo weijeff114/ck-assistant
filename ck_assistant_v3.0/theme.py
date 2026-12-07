@@ -1,3 +1,24 @@
+"""配色令牌 + 全局样式表 + 位图缩放工具。"""
+
+from PyQt5.QtCore import Qt
+
+
+def hi_dpi_pixmap(widget, pix, w, h=None, mode=None):
+    """按设备像素比缩放位图，避免高 DPI（QT_SCALE_FACTOR）下被二次放大糊掉。"""
+    if mode is None:
+        mode = Qt.KeepAspectRatio
+    h = w if h is None else h
+    try:
+        dpr = float(widget.devicePixelRatioF()) or 1.0
+    except Exception:
+        dpr = 1.0
+    if dpr <= 1.0:
+        return pix.scaled(w, h, mode, Qt.SmoothTransformation)
+    out = pix.scaled(int(round(w * dpr)), int(round(h * dpr)), mode, Qt.SmoothTransformation)
+    out.setDevicePixelRatio(dpr)
+    return out
+
+
 # Cf 助手 / ck-assistant
 # Copyright (c) 2026 Wei Qiguang (weijeff114)
 # SPDX-License-Identifier: GPL-3.0-only
