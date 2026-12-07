@@ -14,6 +14,8 @@ from datetime import datetime
 from openai import OpenAI
 import httpx as _httpx
 
+import usage as usage_stats
+
 from engine_config import (
     USER_HOME, CONFIG_DIR, CONFIG_FILE, DEFAULT_CONFIG,
     load_config, save_config, get_session_file, backup_corrupt_file,
@@ -345,13 +347,45 @@ def _retry(fn, on_retry=None, attempts=MAX_ATTEMPTS):
     raise ApiError(explain_api_error(last))
 
 
-def _complete(messages, temperature=0.85, on_chunk=None):
-    """发一次对话请求。给了 on_chunk 就走流式，逐段回调，返回完整文本。"""
+def _usage_dict(obj):
+    """把 SDK 的 usage 对象转成 {prompt, completion}；没有就返回 None。"""
+    if obj is None:
+        return None
+    try:
+        p = getattr(obj, "prompt_tokens", None)
+        c = getattr(obj, "completion_tokens", None)
+        if p is None and isinstance(obj, dict):
+            p = obj.get("prompt_tokens")
+            c = obj.get("completion_tokens")
+        if p is None and c is None:
+            return None
+        return {"prompt": int(p or 0), "completion": int(c or 0)}
+    except Exception:
+        return None
+
+
+def _complete(messages, temperature=0.85, on_chunk=None, with_usage=False):
+    """发一次对话请求。给了 on_chunk 就走流式，逐段回调。
+
+    with_usage=True 时返回 (文本, usage)；usage 为 None 表示服务端没给。
+    """
     client, model_name = get_client()
+    usage = None
     if on_chunk:
-        stream = client.chat.completions.create(
-            model=model_name, messages=messages, temperature=temperature, stream=True
-        )
+        stream = None
+        try:
+            # 有些兼容端点不认 stream_options，先试带上的版本
+            stream = client.chat.completions.create(
+                model=model_name,
+                messages=messages,
+                temperature=temperature,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        except Exception:
+            stream = client.chat.completions.create(
+                model=model_name, messages=messages, temperature=temperature, stream=True
+            )
         parts = []
         for chunk in stream:
             piece = ""
@@ -360,17 +394,28 @@ def _complete(messages, temperature=0.85, on_chunk=None):
                     piece = getattr(chunk.choices[0].delta, "content", "") or ""
             except Exception:
                 piece = ""
+            try:
+                got = _usage_dict(getattr(chunk, "usage", None))
+                if got:
+                    usage = got
+            except Exception:
+                pass
             if piece:
                 parts.append(piece)
                 try:
                     on_chunk("".join(parts))
                 except Exception:
                     pass
-        return "".join(parts)
+        text = "".join(parts)
+        return (text, usage) if with_usage else text
+
     resp = client.chat.completions.create(
         model=model_name, messages=messages, temperature=temperature
     )
-    return resp.choices[0].message.content
+    text = resp.choices[0].message.content
+    if with_usage:
+        return text, _usage_dict(getattr(resp, "usage", None))
+    return text
 
 
 def get_client():
@@ -729,7 +774,7 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
         if sel_books:
             book_parts = []
             for bn in sel_books:
-                btxt = lorebook_prompt_for(bn)
+                btxt = lorebook_prompt_for(bn, chat_text=safe_text)
                 if btxt:
                     book_parts.append("《" + bn + "》\n" + btxt)
             if book_parts:
@@ -785,9 +830,34 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
         messages.append({"role": "user", "content": f"对方说：{safe_text}"})
     
     try:
-        raw_content = _retry(
-            lambda: _complete(messages, 0.85, on_progress), on_retry=on_retry
+        raw_content, _usage = _retry(
+            lambda: _complete(messages, 0.85, on_progress, with_usage=True),
+            on_retry=on_retry,
         )
+        try:
+            _prompt_text = "\n".join(
+                c if isinstance(c, str) else str(c) for c in (m.get("content") for m in messages)
+            )
+            _estimated = _usage is None
+            _p = (_usage or {}).get("prompt") or usage_stats.estimate_tokens(_prompt_text)
+            _c = (_usage or {}).get("completion") or usage_stats.estimate_tokens(raw_content)
+            try:
+                _model = str(load_config().get("custom_providers", {}).get(
+                    load_config().get("current_provider", ""), {}).get("model", ""))
+            except Exception:
+                _model = ""
+            _day = usage_stats.record(_p, _c, _model, session_name, _estimated)
+        except Exception:
+            _p = _c = 0
+            _estimated = True
+            _day = {}
+        usage_info = {
+            "prompt": _p,
+            "completion": _c,
+            "total": _p + _c,
+            "estimated": _estimated,
+            "today": _day,
+        }
         try:
             result = json.loads(clean_json(raw_content))
             # 【增强兜底】即使 JSON 解析“成功”,若 replies 不是含多个元素的列表,视为伪 JSON,
@@ -837,6 +907,10 @@ def analyze_chat(chat_text, session_name, image_base64=None, user_mood="平静",
             context_user_text = f"[图片分析] {safe_text}" if image_base64 else f"对方说：{safe_text}"
             context.append({"user": context_user_text, "assistant": f"建议回复：{ai_reply}"})
             save_context(context, context_length, session_name, unlimited)
+        try:
+            result["_usage"] = usage_info
+        except Exception:
+            pass
         return result
     except Exception as e:
         try:
@@ -885,14 +959,88 @@ import urllib.request as _urlreq
 
 # ---------- 多世界书 & AI自动写书 ----------
 
-def lorebook_prompt_for(book_name="默认", max_terms=20):
-    """把某个知识包拼成可注入 system prompt 的文本。"""
+def _term_text(value):
+    """词条值可能是字符串，也可能是 {"meaning":..., "source":...} 这种结构。"""
+    if isinstance(value, dict):
+        meaning = value.get("meaning") or value.get("desc") or value.get("content")
+        if meaning:
+            src = value.get("source")
+            return str(meaning) + (("（%s）" % src) if src else "")
+        try:
+            return json.dumps(value, ensure_ascii=False)
+        except Exception:
+            return str(value)
+    if isinstance(value, (list, tuple)):
+        return "；".join(_term_text(v) for v in value)
+    text = str(value).strip()
+    # 有些旧书把词条存成了 "{'meaning': ..., 'source': ...}" 这种字符串，这里顺手解开
+    if text.startswith("{") and "meaning" in text:
+        try:
+            import ast as _ast
+
+            parsed = _ast.literal_eval(text)
+            if isinstance(parsed, dict) and parsed is not value:
+                return _term_text(parsed)
+        except Exception:
+            pass
+    return text
+
+
+def lorebook_prompt_for(book_name="默认", max_terms=20, chat_text=None, max_chars=None):
+    """把知识包拼成可注入 system prompt 的文本。
+
+    默认 smart 模式：只挑在当前聊天里出现过的词条（按出现次数排序），一个都没命中
+    就只保留背景设定。这样一本几百条的书不会每次把整本塞进 prompt。
+    在「设置 → 高级设置」里可以切回 full（整本注入，最多 max_terms 条）。
+    """
     data = load_lorebook(book_name)
     if not data or not data.get("terms"):
         return ""
-    desc = f"【世界书背景】{data.get('description', '')}\n" if data.get("description") else ""
+    try:
+        cfg = load_config()
+    except Exception:
+        cfg = {}
+    mode = str(cfg.get("lorebook_mode") or "smart")
+    budget = int(max_chars or cfg.get("lorebook_max_chars") or 1200)
+
+    desc = ""
+    if data.get("description"):
+        desc = "【世界书背景】%s\n" % data.get("description")
+        if len(desc) > budget:
+            desc = desc[:budget] + "…\n"
+
     terms = data.get("terms", {})
-    lines = [f"- {k}: {v}" for k, v in list(terms.items())[:max_terms]]
+    if not isinstance(terms, dict):
+        return desc
+
+    if mode != "full" and chat_text:
+        text = str(chat_text)
+        scored = []
+        for k, v in terms.items():
+            key = str(k).strip()
+            if not key:
+                continue
+            hit = text.count(key)
+            if hit:
+                scored.append((hit, len(key), key, v))
+        scored.sort(key=lambda x: (-x[0], -x[1]))
+        picked = [(k, v) for _, _, k, v in scored]
+        if not picked:
+            # 一个词条都没命中：只给背景，省掉整本词条
+            return desc
+    else:
+        picked = list(terms.items())[:max_terms]
+
+    lines = []
+    used = len(desc)
+    for k, v in picked:
+        line = "- %s: %s" % (k, _term_text(v))
+        if used + len(line) > budget:
+            break
+        lines.append(line)
+        used += len(line) + 1
+    if not lines:
+        return desc
     return desc + "【世界书词条】\n" + "\n".join(lines) + "\n"
 
 def ask_model(system, user, temperature=0.8):

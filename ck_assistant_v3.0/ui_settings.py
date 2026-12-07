@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
                              QMessageBox, QTextEdit, QFileDialog, QTabWidget,
                              QLabel, QCheckBox, QSlider, QTableWidget,
                              QTableWidgetItem, QHeaderView, QScrollArea, QWidget,
-                             QFrame, QListWidget)
+                             QFrame, QListWidget, QAbstractItemView)
 from PyQt5.QtCore import Qt
 from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample,
                     probe_provider)
@@ -244,6 +244,30 @@ class SettingsDialog(QDialog):
         self.input_height_label.setObjectName("muted")
         advanced_layout.addRow("输入框大小:", self.input_height_label)
         advanced_layout.addRow(self.input_height_slider)
+        self.lorebook_smart_cb = QCheckBox("世界书只注入聊天里命中的词条（省 Token）")
+        self.lorebook_smart_cb.setChecked(
+            str(self.config.get("lorebook_mode", "smart")) != "full"
+        )
+        advanced_layout.addRow(self.lorebook_smart_cb)
+        self.lorebook_chars_slider = QSlider(Qt.Horizontal)
+        self.lorebook_chars_slider.setMinimum(200)
+        self.lorebook_chars_slider.setMaximum(6000)
+        self.lorebook_chars_slider.setSingleStep(100)
+        self.lorebook_chars_slider.setValue(int(self.config.get("lorebook_max_chars", 1200)))
+        self.lorebook_chars_slider.valueChanged.connect(self.update_lorebook_label)
+        self.lorebook_chars_label = QLabel(
+            "世界书最多注入：%d 字" % int(self.config.get("lorebook_max_chars", 1200))
+        )
+        self.lorebook_chars_label.setObjectName("muted")
+        self.lorebook_tip = QLabel(
+            "关掉上面那个勾就会把整本书塞进 prompt（老行为，更贵）。字数上限按字符算，中文约 1.5 字 / token。"
+        )
+        self.lorebook_tip.setObjectName("faint")
+        self.lorebook_tip.setWordWrap(True)
+        advanced_layout.addRow("世界书预算:", self.lorebook_chars_label)
+        advanced_layout.addRow(self.lorebook_chars_slider)
+        advanced_layout.addRow(self.lorebook_tip)
+
         scroll.setWidget(scroll_content)
         advanced_main_layout.addWidget(scroll)
         tabs.addTab(advanced_tab, "高级设置")
@@ -266,6 +290,40 @@ class SettingsDialog(QDialog):
             self.session_table.setItem(i, 1, QTableWidgetItem(session_profiles.get(s, "未知，普通朋友，语气适中")))
         session_layout.addWidget(self.session_table)
         tabs.addTab(session_tab, "会话与角色")
+
+        usage_tab = QWidget()
+        usage_layout = QVBoxLayout(usage_tab)
+        usage_layout.setContentsMargins(20, 20, 20, 20)
+        usage_layout.setSpacing(12)
+        self.usage_title = QLabel("Token 用量")
+        self.usage_title.setObjectName("panelTitle")
+        usage_layout.addWidget(self.usage_title)
+        self.usage_summary = QLabel("—")
+        self.usage_summary.setObjectName("muted")
+        self.usage_summary.setWordWrap(True)
+        usage_layout.addWidget(self.usage_summary)
+        self.usage_table = QTableWidget(0, 5)
+        self.usage_table.setHorizontalHeaderLabels(["时间", "模型", "输入", "输出", "会话"])
+        self.usage_table.verticalHeader().setVisible(False)
+        self.usage_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.usage_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.usage_table.horizontalHeader().setStretchLastSection(True)
+        usage_layout.addWidget(self.usage_table, stretch=1)
+        usage_row = QHBoxLayout()
+        btn_usage_refresh = QPushButton("刷新")
+        btn_usage_refresh.setObjectName("chip")
+        btn_usage_refresh.setCursor(Qt.PointingHandCursor)
+        btn_usage_refresh.clicked.connect(self.refresh_usage)
+        btn_usage_clear = QPushButton("清空统计")
+        btn_usage_clear.setObjectName("danger")
+        btn_usage_clear.setCursor(Qt.PointingHandCursor)
+        btn_usage_clear.clicked.connect(self.clear_usage)
+        usage_row.addWidget(btn_usage_refresh)
+        usage_row.addWidget(btn_usage_clear)
+        usage_row.addStretch()
+        usage_layout.addLayout(usage_row)
+        tabs.addTab(usage_tab, "用量")
+        self.refresh_usage()
         
         layout.addWidget(tabs)
         btn_save = QPushButton("保存所有设置")
@@ -412,6 +470,57 @@ class SettingsDialog(QDialog):
             color = "#8A92A3"
         self.test_label.setStyleSheet("color: %s;" % color)
 
+    def update_lorebook_label(self, value):
+        self.lorebook_chars_label.setText("世界书最多注入：%d 字" % int(value))
+
+    def refresh_usage(self):
+        try:
+            import usage as usage_stats
+        except Exception:
+            return
+        try:
+            t = usage_stats.today()
+            s7 = usage_stats.summary(7)
+            self.usage_summary.setText(
+                "今天：%s 输入 / %s 输出（%d 次）\n"
+                "最近 7 天：%s 输入 / %s 输出（%d 次）\n"
+                "累计：%s 输入 / %s 输出（%d 次，%d 天有记录）"
+                % (
+                    usage_stats.fmt(t.get("p")), usage_stats.fmt(t.get("c")), int(t.get("calls") or 0),
+                    usage_stats.fmt(s7["prompt"]), usage_stats.fmt(s7["completion"]), s7["calls"],
+                    usage_stats.fmt(s7["total_prompt"]), usage_stats.fmt(s7["total_completion"]),
+                    s7["total_calls"], s7["days_active"],
+                )
+            )
+            rows = usage_stats.recent(30)
+            self.usage_table.setRowCount(len(rows))
+            for r, item in enumerate(rows):
+                vals = [
+                    str(item.get("t", ""))[5:16],
+                    str(item.get("m", "")),
+                    usage_stats.fmt(item.get("p")),
+                    usage_stats.fmt(item.get("c")),
+                    str(item.get("s", "")),
+                ]
+                for c, v in enumerate(vals):
+                    cell = QTableWidgetItem(v + (" ≈" if item.get("e") else ""))
+                    self.usage_table.setItem(r, c, cell)
+            self.usage_table.resizeColumnsToContents()
+        except Exception:
+            pass
+
+    def clear_usage(self):
+        try:
+            import usage as usage_stats
+        except Exception:
+            return
+        if QMessageBox.question(
+            self, "确认", "清空 token 统计？（不影响聊天记录）"
+        ) != QMessageBox.Yes:
+            return
+        usage_stats.clear()
+        self.refresh_usage()
+
     def update_context_label(self, value):
         self.context_label.setText(f"当前记忆轮数：{value} 轮")
         self.context_label.setObjectName("muted")
@@ -453,6 +562,8 @@ class SettingsDialog(QDialog):
         self.config["enable_offend_style"] = self.offend_cb.isChecked()
         self.config["personal_style"] = self.style_input.toPlainText().strip()
         self.config["input_height"] = self.input_height_slider.value()
+        self.config["lorebook_mode"] = "smart" if self.lorebook_smart_cb.isChecked() else "full"
+        self.config["lorebook_max_chars"] = int(self.lorebook_chars_slider.value())
         self.config["ui_scale"] = self.ui_scale_slider.value() / 100.0
         self.config["font_scale"] = self.font_scale_slider.value() / 100.0
         profiles = {}

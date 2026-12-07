@@ -250,6 +250,54 @@ def main():
     except Exception as exc:
         check("重试/流式/历史删除", False, repr(exc))
 
+    # ---------- token 统计 ----------
+    try:
+        import usage as usage_stats
+
+        usage_stats.USAGE_FILE = os.path.join(tmp, "usage.json")
+        usage_stats.clear()
+        d1 = usage_stats.record(100, 20, "m1", "会话A")
+        usage_stats.record(300, 40, "m2", "会话B")
+        t = usage_stats.today()
+        s7 = usage_stats.summary(7)
+        check("token 统计按天累计", t.get("p") == 400 and t.get("c") == 60 and t.get("calls") == 2, f"{t}")
+        check("token 统计 7 天汇总", s7.get("prompt") == 400 and s7.get("total_calls") == 2, f"{s7}")
+        check("token 估算函数可用", usage_stats.estimate_tokens("一二三四五六七八九十") > 0)
+        check("token 格式化 1.2k", usage_stats.fmt(1234) == "1.2k" and usage_stats.fmt(999) == "999")
+        usage_stats.clear()
+        check("token 统计可清空", usage_stats.today().get("calls") == 0)
+    except Exception as exc:
+        check("token 统计", False, repr(exc))
+
+    # ---------- 世界书智能注入 ----------
+    try:
+        engine.save_lorebook({
+            "name": "冒烟书",
+            "description": "冒烟用书",
+            "terms": {"源石": "泰拉矿物", "罗德岛": "组织", "冷门词": "不该出现"},
+        })
+        cfg = engine.load_config()
+        cfg["selected_lorebooks"] = ["冒烟书"]
+        cfg["lorebook_mode"] = "smart"
+        cfg["lorebook_max_chars"] = 1200
+        engine.save_config(cfg)
+        hit = engine.lorebook_prompt_for("冒烟书", chat_text="源石病发作了，罗德岛很忙")
+        miss = engine.lorebook_prompt_for("冒烟书", chat_text="今天天气不错")
+        check("世界书命中词条才注入", ("源石" in hit) and ("罗德岛" in hit) and ("冷门词" not in hit))
+        check("世界书没命中时只留背景", ("源石" not in miss) and ("冒烟用书" in miss))
+        check("词条值能渲染成人话", "泰拉矿物" in hit and "{" not in hit.split("源石")[1][:20])
+        cfg["lorebook_mode"] = "full"
+        engine.save_config(cfg)
+        full = engine.lorebook_prompt_for("冒烟书", max_terms=3)
+        check("full 模式注入整本", "冷门词" in full)
+        cfg["lorebook_mode"] = "smart"
+        cfg["selected_lorebooks"] = []
+        engine.save_config(cfg)
+    except Exception as exc:
+        check("世界书智能注入", False, repr(exc))
+
+    check("配置默认含世界书与选中列表", "selected_lorebooks" in engine.DEFAULT_CONFIG and "lorebook_mode" in engine.DEFAULT_CONFIG)
+
     # 表情素材（8 张）与文案字典必须一一对应
     _assets = os.path.join(os.path.dirname(os.path.abspath(ui.__file__)), "assets")
     check(

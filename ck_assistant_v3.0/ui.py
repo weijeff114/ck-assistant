@@ -639,7 +639,17 @@ class CfWindow(QWidget):
                 hay = (when + " " + preview + " " + str(r.get("full_input") or "")).lower()
                 if query not in hay:
                     continue
-            item = QListWidgetItem(f"{when}\n{preview[:60]}")
+            _u = (r.get("result") or {}).get("_usage") or {}
+            _tok = _u.get("total") or 0
+            _tail = ""
+            if _tok:
+                try:
+                    from usage import fmt as _fmt_tok
+
+                    _tail = "  ·  %s tok" % _fmt_tok(_tok)
+                except Exception:
+                    _tail = ""
+            item = QListWidgetItem(f"{when}{_tail}\n{preview[:60]}")
             item.setData(Qt.UserRole, r)
             item.setData(Qt.UserRole + 1, idx)
             self.history_list.addItem(item)

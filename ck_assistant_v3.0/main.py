@@ -222,7 +222,18 @@ def update_ui_after_analysis(result):
         save_history(current_chat_text, result, window.session_combo.currentText())
         if window.is_history_open:
             window.refresh_history_list()
-        window.show_status("分析完成")
+        _u = result.get("_usage") or {}
+        _tok = int(_u.get("total") or 0)
+        if _tok:
+            try:
+                from usage import fmt as _fmt_tok
+
+                _tok_txt = " · %s tokens%s" % (_fmt_tok(_tok), "（估算）" if _u.get("estimated") else "")
+            except Exception:
+                _tok_txt = ""
+        else:
+            _tok_txt = ""
+        window.show_status("分析完成" + _tok_txt)
         # 按结果挑表情：危险高 → 担心；好感高 → 得意；其它 → 高兴
         try:
             _danger = int(result.get("danger_level") or 0)

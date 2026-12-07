@@ -154,11 +154,43 @@ def main():
     except Exception as exc:
         print("[FAIL] history-panel.png", exc)
     paint(ui.LorebookManagerDialog(window), "lorebook-dialog.png", (540, 600))
+    # 用量页：用临时统计文件灌几条演示数据，不污染真实 ~/.cf_assistant/usage.json
+    _usage_orig = None
+    try:
+        import tempfile
+
+        import usage as _usage
+
+        _usage_orig = _usage.USAGE_FILE
+        _usage.USAGE_FILE = os.path.join(tempfile.mkdtemp(prefix="cf_shot_"), "usage.json")
+        for _p, _c, _m, _ss in [
+            (1820, 310, "deepseek-chat", "默认单聊"),
+            (2410, 402, "deepseek-chat", "默认单聊"),
+            (3050, 512, "deepseek-chat", "同学 A"),
+            (1500, 280, "deepseek-chat", "默认单聊"),
+            (4180, 690, "deepseek-chat", "同学 A"),
+            (2260, 355, "deepseek-chat", "家里"),
+        ]:
+            _usage.record(_p, _c, _m, _ss)
+    except Exception as exc:
+        print("[warn] 用量演示数据失败", exc)
+
     dlg_settings = SettingsDialog(window)
     paint(dlg_settings, "settings-dialog.png", (750, 850))
     dlg_settings.tabs.setCurrentIndex(2)
     app.processEvents()
     paint(dlg_settings, "settings-appearance.png", (750, 850))
+    dlg_settings.tabs.setCurrentIndex(3)
+    app.processEvents()
+    paint(dlg_settings, "settings-advanced.png", (750, 850))
+    dlg_settings.tabs.setCurrentIndex(5)
+    app.processEvents()
+    paint(dlg_settings, "usage-panel.png", (750, 850))
+    try:
+        if _usage_orig:
+            _usage.USAGE_FILE = _usage_orig
+    except Exception:
+        pass
     try:
         states_sheet()
     except Exception as exc:

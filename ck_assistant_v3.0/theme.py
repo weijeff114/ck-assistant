@@ -181,6 +181,9 @@ QFrame#toast {
 }
 QLabel#toastText { color: #E6E9EF; font-size: 12px; }
 
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+
 QScrollArea#resultScroll { background: transparent; border: none; }
 QScrollArea#resultScroll > QWidget > QWidget { background: transparent; }
 

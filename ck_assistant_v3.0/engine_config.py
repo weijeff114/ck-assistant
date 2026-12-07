@@ -42,6 +42,9 @@ DEFAULT_CONFIG = {
     "input_height": 120,
     "ui_scale": 1.35,
     "font_scale": 1.0,
+    "lorebook_mode": "smart",
+    "lorebook_max_chars": 1200,
+    "selected_lorebooks": [],
     "unlimited_memory": False,
     "enable_mad_style": True,
     "enable_madder_style": True,
@@ -100,6 +103,11 @@ def _repair_config(cfg):
     want_str("chat_mode")
     want_int("context_length", 0, 50)
     want_int("input_height", 60, 600)
+    want_int("lorebook_max_chars", 200, 6000)
+    if str(cfg.get("lorebook_mode") or "smart").lower() not in ("smart", "full"):
+        cfg["lorebook_mode"] = "smart"
+    else:
+        cfg["lorebook_mode"] = str(cfg.get("lorebook_mode")).lower()
     try:
         cfg["ui_scale"] = max(1.0, min(2.0, float(cfg.get("ui_scale") or 1.35)))
     except Exception:
