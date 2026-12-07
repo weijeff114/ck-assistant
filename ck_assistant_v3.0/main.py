@@ -202,6 +202,13 @@ def _toggle_window():
 
 def _open_window():
     try:
+        # 窗口如果被拖到比最小尺寸还小，布局会被压变形（边缘出现没画到的缝），先纠正
+        try:
+            mw, mh = window.minimumWidth(), window.minimumHeight()
+            if window.width() < mw or window.height() < mh:
+                window.resize(max(mw, window.width()), max(mh, window.height()))
+        except Exception:
+            pass
         window.showNormal()
         window.raise_()
         window.activateWindow()

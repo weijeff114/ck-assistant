@@ -317,8 +317,10 @@ class CfWindow(QWidget):
         # ---------- 输入 ----------
         self.input_box = QTextEdit()
         self.input_box.setPlaceholderText("把聊天记录贴在这里，或复制到剪贴板后按 Ctrl+Shift+J")
-        self.input_box.setMinimumHeight(config.get("input_height", 118))
+        # 最小高度给个小值，窗口矮的时候允许它被压下去，否则会盖住上一行
+        self.input_box.setMinimumHeight(90)
         self.input_box.setMaximumHeight(210)
+        self.input_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.inner_layout.addWidget(self.input_box)
 
         self.btn_analyze = QPushButton("开始分析")
@@ -617,8 +619,9 @@ class CfWindow(QWidget):
         self.is_history_open = not self.is_history_open
         if self.is_history_open:
             self.history_panel.setVisible(True)
-            self.setMinimumWidth(800)
-            self.resize(800, self.height())
+            # 历史面板开着时允许窗口变宽，但不要锁死最小宽度（否则缩回去会留下缝）
+            self.setMinimumWidth(460)
+            self.resize(max(800, self.width()), self.height())
             self.refresh_history_list()
         else:
             self.history_panel.setVisible(False)
@@ -885,7 +888,9 @@ class CfWindow(QWidget):
             self.chat_mode_combo.blockSignals(True)
             self.chat_mode_combo.setCurrentIndex(0 if current_chat_mode == "single" else 1)
             self.chat_mode_combo.blockSignals(False)
-            self.input_box.setMinimumHeight(config.get("input_height", 120))
+            _want_h = int(config.get("input_height", 120) or 120)
+            self.input_box.setMinimumHeight(90)
+            self.input_box.setMaximumHeight(max(90, _want_h))
             self.apply_background(config.get("background_image", ""))
             self.refresh_provider_combo()
             self.show_status("配置已保存")
