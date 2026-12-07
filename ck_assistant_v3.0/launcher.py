@@ -71,10 +71,10 @@ def run():
         missing = getattr(exc, "name", "") or ""
         if missing in ("PyQt5", "openai", "httpx", "bs4", "duckduckgo_search",
                        "pyperclip", "keyboard", "PIL", "fastapi", "uvicorn"):
-            hint = ("缺少依赖：%s\n\n请先双击「1-首次启动（检查环境）.bat」安装依赖。"
+            hint = ("缺少依赖：%s\n\n请先双击「1-启动（自动检查环境）.bat」安装依赖。"
                     % missing)
         else:
-            hint = "缺少模块：%s\n\n请先双击「1-首次启动（检查环境）.bat」安装依赖。" % missing
+            hint = "缺少模块：%s\n\n请先双击「1-启动（自动检查环境）.bat」安装依赖。" % missing
         _fail("启动失败：缺少依赖", hint + "\n\n完整错误：\n" + traceback.format_exc())
         return 1
     except Exception:

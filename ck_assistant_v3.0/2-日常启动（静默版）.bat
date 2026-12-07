@@ -16,12 +16,16 @@ set /a n+=1
 if !n! lss 25 goto waitmark
 
 echo.
-echo 程序没能启动，下面是不带静默模式的输出，能看到真正的报错：
-echo ------------------------------------------------------------
-python launcher.py
-echo ------------------------------------------------------------
+echo 窗口 25 秒内没有出现。
 echo.
-echo 如果上面写着缺依赖，先双击 1-首次启动（检查环境）.bat。
-echo 其它情况把这一段截图发给我。
+echo 请双击 1-启动（自动检查环境）.bat，它会显示完整报错。
+echo.
+echo ---- 最近一次启动日志（cf_app_log.txt 末尾 20 行）----
+if exist cf_app_log.txt (
+    powershell -NoProfile -Command "Get-Content cf_app_log.txt -Tail 20"
+) else (
+    echo   （没有 cf_app_log.txt）
+)
+echo ------------------------------------------------------
 pause
 exit /b 1
