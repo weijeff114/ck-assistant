@@ -194,6 +194,36 @@ class SettingsDialog(QDialog):
         row_font.addWidget(self.font_scale_label)
         appearance_layout.addLayout(row_font)
         self.update_font_scale_label(self.font_scale_slider.value())
+
+        line2 = QFrame()
+        line2.setFrameShape(QFrame.HLine)
+        line2.setStyleSheet("color: #262C38;")
+        appearance_layout.addWidget(line2)
+
+        pet_title = QLabel("桌面悬浮小球（桌宠）")
+        pet_title.setObjectName("panelTitle")
+        appearance_layout.addWidget(pet_title)
+        self.pet_cb = QCheckBox("启动时显示悬浮小球（单击开合窗口，右键有菜单）")
+        self.pet_cb.setChecked(bool(self.config.get("pet_enabled", True)))
+        appearance_layout.addWidget(self.pet_cb)
+        pet_row = QHBoxLayout()
+        pet_row.addWidget(QLabel("小球大小"))
+        self.pet_scale_slider = QSlider(Qt.Horizontal)
+        self.pet_scale_slider.setMinimum(75)
+        self.pet_scale_slider.setMaximum(150)
+        self.pet_scale_slider.setSingleStep(5)
+        self.pet_scale_slider.setValue(int(round(float(self.config.get("pet_scale", 1.0)) * 100)))
+        self.pet_scale_slider.valueChanged.connect(self.update_pet_scale_label)
+        self.pet_scale_label = QLabel("")
+        self.pet_scale_label.setObjectName("muted")
+        pet_row.addWidget(self.pet_scale_slider, 1)
+        pet_row.addWidget(self.pet_scale_label)
+        appearance_layout.addLayout(pet_row)
+        self.update_pet_scale_label(self.pet_scale_slider.value())
+        hint_pet = QLabel("改完点「保存所有设置」，1 秒内生效；小球也能用滚轮直接缩放。")
+        hint_pet.setObjectName("faint")
+        hint_pet.setWordWrap(True)
+        appearance_layout.addWidget(hint_pet)
         appearance_layout.addStretch()
         tabs.addTab(appearance_tab, "外观设置")
 
@@ -532,6 +562,12 @@ class SettingsDialog(QDialog):
     def clear_bg(self):
         self.config["background_image"] = ""
         self.bg_label.setText("当前背景：默认（无）")
+    def update_pet_scale_label(self, value):
+        try:
+            self.pet_scale_label.setText("当前 %.2f×" % (value / 100.0))
+        except Exception:
+            pass
+
     def update_ui_scale_label(self, value):
         self.ui_scale_label.setText("当前 %.2f×" % (value / 100.0))
 
@@ -565,6 +601,11 @@ class SettingsDialog(QDialog):
         self.config["lorebook_mode"] = "smart" if self.lorebook_smart_cb.isChecked() else "full"
         self.config["lorebook_max_chars"] = int(self.lorebook_chars_slider.value())
         self.config["ui_scale"] = self.ui_scale_slider.value() / 100.0
+        try:
+            self.config["pet_enabled"] = bool(self.pet_cb.isChecked())
+            self.config["pet_scale"] = self.pet_scale_slider.value() / 100.0
+        except Exception:
+            pass
         self.config["font_scale"] = self.font_scale_slider.value() / 100.0
         profiles = {}
         for row in range(self.session_table.rowCount()):

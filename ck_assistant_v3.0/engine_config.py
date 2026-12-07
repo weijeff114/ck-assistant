@@ -45,6 +45,9 @@ DEFAULT_CONFIG = {
     "lorebook_mode": "smart",
     "lorebook_max_chars": 1200,
     "selected_lorebooks": [],
+    "pet_enabled": True,      # 桌面悬浮小球
+    "pet_scale": 1.0,         # 小球大小（0.75 ~ 1.5）
+    "pet_pos": [],            # 上次停在屏幕哪儿
     "unlimited_memory": False,
     "enable_mad_style": True,
     "enable_madder_style": True,
@@ -117,8 +120,18 @@ def _repair_config(cfg):
     except Exception:
         cfg["font_scale"] = 1.0
     for key in ("unlimited_memory", "enable_mad_style", "enable_madder_style",
-                "enable_offend_style", "enable_web_search"):
+                "enable_offend_style", "enable_web_search", "pet_enabled"):
         want_bool(key)
+
+    # 桌面小球：大小夹在 0.75~1.5，位置必须是两个数字（也允许空表示还没摆过）
+    try:
+        cfg["pet_scale"] = max(0.75, min(1.5, float(cfg.get("pet_scale") or 1.0)))
+    except Exception:
+        cfg["pet_scale"] = 1.0
+    pos = cfg.get("pet_pos")
+    if not (isinstance(pos, list) and len(pos) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in pos)):
+        cfg["pet_pos"] = []
 
     # provider 表：每项必须是含 base_url/api_key/model 的字典
     providers = cfg.get("custom_providers")

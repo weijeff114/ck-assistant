@@ -308,6 +308,36 @@ def main():
         f"{sorted(ui.MASCOT_FILES)}",
     )
 
+    # 桌面小球：能构造、有气泡、配置项齐全
+    try:
+        import pet as _pet
+
+        from PyQt5.QtCore import Qt as _Qt
+        from PyQt5.QtWidgets import QApplication as _QA
+
+        _app = _QA.instance() or _QA([])
+        _pw = _pet.PetWindow(state_provider=lambda: "think", scale=1.0)
+        _pw.setAttribute(_Qt.WA_DontShowOnScreen, True)
+        _pw.show()
+        _app.processEvents()
+        _pw.set_state("think")
+        _pw.show_bubble("分析中…")
+        _app.processEvents()
+        check(
+            "桌宠：窗口高度含气泡区、状态可切换",
+            _pw.height() >= _pw.width() and _pw._state == "think" and _pw._tip.text() == "分析中…",
+            f"{_pw.width()}x{_pw.height()}",
+        )
+        _pw.close()
+    except Exception as exc:  # noqa: BLE001
+        check("桌宠：窗口高度含气泡区、状态可切换", False, repr(exc))
+
+    check(
+        "配置默认含桌宠项，且缩放被夹到 0.75~1.5",
+        ("pet_enabled" in engine.DEFAULT_CONFIG and "pet_scale" in engine.DEFAULT_CONFIG)
+        and __import__("engine_config")._repair_config({"pet_scale": 9.9})["pet_scale"] == 1.5,
+    )
+
     shutil.rmtree(tmp, ignore_errors=True)
     return finish()
 

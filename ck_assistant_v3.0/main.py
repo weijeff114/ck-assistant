@@ -180,6 +180,122 @@ def _focus_existing():
 
 _local_server.newConnection.connect(_focus_existing)
 
+# ===================== 桌面悬浮小球（桌宠） =====================
+pet = None
+
+
+def _pet_state():
+    return getattr(window, "_mascot_state", "idle")
+
+
+def _toggle_window():
+    try:
+        if window.isVisible() and not window.isMinimized():
+            window.hide()
+        else:
+            window.showNormal()
+            window.raise_()
+            window.activateWindow()
+    except Exception:
+        pass
+
+
+def _open_window():
+    try:
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+        window.input_box.setFocus()
+    except Exception:
+        pass
+
+
+def _analyze_clipboard():
+    """小球右键：直接把剪贴板内容丢进输入框并开始分析。"""
+    try:
+        text = QApplication.clipboard().text().strip()
+    except Exception:
+        text = ""
+    if not text:
+        try:
+            window.show_toast("剪贴板里没东西", "sorry", 1600)
+        except Exception:
+            pass
+        return
+    try:
+        _open_window()
+        window.input_box.setPlainText(text)
+        trigger_analysis()
+    except Exception:
+        pass
+
+
+def _hide_pet():
+    global pet
+    try:
+        if pet is not None:
+            pet.hide()
+        from engine_config import load_config as _lc, save_config as _sc
+
+        cfg = _lc()
+        cfg["pet_enabled"] = False
+        _sc(cfg)
+    except Exception:
+        pass
+
+
+def _quit_from_pet():
+    quit_app()
+
+
+def _build_pet():
+    from pet import PetWindow
+    from engine_config import load_config as _load
+
+    cfg = _load()
+    w = PetWindow(
+        state_provider=_pet_state,
+        scale=cfg.get("pet_scale") or 1.0,
+        pos=cfg.get("pet_pos") or None,
+    )
+    w.clicked.connect(_toggle_window)
+    w.opened.connect(_open_window)
+    w.analyze_requested.connect(_analyze_clipboard)
+    w.hidden.connect(_hide_pet)
+    w.quit_requested.connect(_quit_from_pet)
+    return w
+
+
+def _apply_pet_enabled():
+    """设置里改了开关，1 秒内跟着生效。"""
+    global pet
+    try:
+        from engine_config import load_config as _lc
+
+        cfg = _lc()
+        want = bool(cfg.get("pet_enabled", True))
+        if want and pet is None:
+            pet = _build_pet()
+            pet.show()
+        elif want and pet is not None and not pet.isVisible():
+            pet.show()
+        elif not want and pet is not None and pet.isVisible():
+            pet.hide()
+    except Exception:
+        pass
+
+
+try:
+    from PyQt5.QtCore import QTimer as _PetTimer
+
+    _apply_pet_enabled()
+    _pet_timer = _PetTimer()
+    _pet_timer.timeout.connect(_apply_pet_enabled)
+    _pet_timer.start(1200)
+except Exception:
+    pass
+
+
 is_analyzing = False
 current_chat_text = "" 
 current_image_base64 = None
