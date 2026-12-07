@@ -236,6 +236,15 @@ class PetWindow(QWidget):
             self._drag_offset = event.globalPos() - self.frameGeometry().topLeft()
             event.accept()
 
+    def _clamp(self, x, y):
+        """把左上角限制在某块屏幕的可视范围内。"""
+        area = self._best_area(x + self.width() // 2, y + self.height() // 2)
+        if area is None:
+            return int(x), int(y)
+        x = max(area.left(), min(int(x), area.right() - self.width() + 1))
+        y = max(area.top(), min(int(y), area.bottom() - self.height() + 1))
+        return int(x), int(y)
+
     def mouseMoveEvent(self, event):
         if self._dragging and event.buttons() & Qt.LeftButton:
             target = event.globalPos() - self._drag_offset

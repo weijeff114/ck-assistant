@@ -272,32 +272,55 @@ def _build_pet():
     return w
 
 
+def _main_window_hidden():
+    """主窗口是不是处于「最小化 / 隐藏」状态。"""
+    try:
+        w = window
+        if w is None:
+            return True
+        if not w.isVisible():
+            return True
+        return bool(w.isMinimized())
+    except Exception:
+        return False
+
+
 def _apply_pet_enabled():
-    """设置里改了开关，1 秒内跟着生效。"""
+    """小球只在主窗口最小化/隐藏时出现；设置开关 1 秒内跟着生效。"""
     global pet
     try:
         from engine_config import load_config as _lc
 
         cfg = _lc()
         want = bool(cfg.get("pet_enabled", True))
-        if want and pet is None:
+        if not want:
+            if pet is not None and pet.isVisible():
+                pet.hide()
+            return
+        if not _main_window_hidden():
+            if pet is not None and pet.isVisible():
+                pet.hide()
+            return
+        if pet is None:
             pet = _build_pet()
+        if not pet.isVisible():
             pet.show()
-        elif want and pet is not None and not pet.isVisible():
-            pet.show()
-        elif not want and pet is not None and pet.isVisible():
-            pet.hide()
+            pet.raise_()
     except Exception:
-        pass
+        try:
+            from _debug_logger import log as _log
+
+            _log('桌宠显示失败: %s' % traceback.format_exc(), level='warning')
+        except Exception:
+            pass
 
 
 try:
     from PyQt5.QtCore import QTimer as _PetTimer
 
-    _apply_pet_enabled()
     _pet_timer = _PetTimer()
     _pet_timer.timeout.connect(_apply_pet_enabled)
-    _pet_timer.start(1200)
+    _pet_timer.start(400)
 except Exception:
     pass
 
