@@ -78,6 +78,14 @@ except Exception:
 _ui_scale = max(1.0, min(2.0, _ui_scale))
 os.environ["QT_SCALE_FACTOR"] = ("%g" % _ui_scale)
 
+# 字号倍率：只缩放文字，不改变控件尺寸（设置页拖动即时生效，这里管开局）
+try:
+    import theme as _theme
+
+    _theme.set_font_scale(float(load_config().get("font_scale") or 1.0))
+except Exception:
+    pass
+
 app = QApplication(sys.argv)
 if os.path.exists(_ICON_PATH):
     app.setWindowIcon(QIcon(_ICON_PATH))

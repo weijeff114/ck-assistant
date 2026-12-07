@@ -98,7 +98,11 @@ def main():
           % ("OK" if window.grab().save(os.path.join(DOCS, "state-toast.png"), "PNG") else "FAIL"))
 
     paint(ui.LorebookManagerDialog(window), "lorebook-dialog.png", (540, 600))
-    paint(SettingsDialog(window), "settings-dialog.png", (750, 850))
+    dlg_settings = SettingsDialog(window)
+    paint(dlg_settings, "settings-dialog.png", (750, 850))
+    dlg_settings.tabs.setCurrentIndex(2)
+    app.processEvents()
+    paint(dlg_settings, "settings-appearance.png", (750, 850))
     print("DONE")
 
 

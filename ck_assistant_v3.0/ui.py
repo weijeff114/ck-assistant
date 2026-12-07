@@ -35,7 +35,7 @@ MASCOT_TEXT = {
     "sorry": ("这次没看成", "检查一下 API Key 或网络，再点一次"),
 }
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
-from theme import APP_QSS, hi_dpi_pixmap
+from theme import qss, hi_dpi_pixmap
 
 class BackgroundFrame(QFrame):
     def __init__(self, parent=None):
@@ -73,7 +73,7 @@ class ProfileDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"设定对象：{session_name}")
         self.setFixedSize(420, 240)
-        self.setStyleSheet(APP_QSS)
+        self.setStyleSheet(qss())
         if os.path.exists(ICON_PATH):
             self.setWindowIcon(QIcon(ICON_PATH))
         layout = QVBoxLayout(self)
@@ -126,7 +126,7 @@ class CfWindow(QWidget):
         self.setMinimumSize(460, 600)
         self.resize(600, 940)
         self.setWindowTitle("Cf 聊天助手 v3.1")
-        self.setStyleSheet(APP_QSS)
+        self.setStyleSheet(qss())
 
         main_outer_layout = QHBoxLayout(self)
         main_outer_layout.setContentsMargins(14, 14, 14, 14)
@@ -510,7 +510,7 @@ class CfWindow(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle(f"编辑【{session_name}】的前情提要")
         dialog.setFixedSize(450, 300)
-        dialog.setStyleSheet(APP_QSS)
+        dialog.setStyleSheet(qss())
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(20, 20, 20, 18)
         layout.setSpacing(10)
@@ -670,7 +670,7 @@ class CfWindow(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle("Cf 助手 - 帮助与排错")
         dialog.setFixedSize(540, 600)
-        dialog.setStyleSheet(APP_QSS)
+        dialog.setStyleSheet(qss())
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(22, 20, 22, 18)
         layout.setSpacing(12)
@@ -991,7 +991,7 @@ class LorebookManagerDialog(QDialog):
         self.setWindowTitle("世界书管理")
         self.setModal(True)
         self.resize(540, 600)
-        self.setStyleSheet(APP_QSS)
+        self.setStyleSheet(qss())
         main = QVBoxLayout(self)
         main.setContentsMargins(18, 16, 18, 16)
         main.setSpacing(10)

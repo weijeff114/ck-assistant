@@ -40,6 +40,8 @@ DEFAULT_CONFIG = {
     "chat_mode": "single",
     "context_length": 4,
     "input_height": 120,
+    "ui_scale": 1.35,
+    "font_scale": 1.0,
     "unlimited_memory": False,
     "enable_mad_style": True,
     "enable_madder_style": True,
@@ -98,6 +100,14 @@ def _repair_config(cfg):
     want_str("chat_mode")
     want_int("context_length", 0, 50)
     want_int("input_height", 60, 600)
+    try:
+        cfg["ui_scale"] = max(1.0, min(2.0, float(cfg.get("ui_scale") or 1.35)))
+    except Exception:
+        cfg["ui_scale"] = 1.35
+    try:
+        cfg["font_scale"] = max(0.85, min(1.4, float(cfg.get("font_scale") or 1.0)))
+    except Exception:
+        cfg["font_scale"] = 1.0
     for key in ("unlimited_memory", "enable_mad_style", "enable_madder_style",
                 "enable_offend_style", "enable_web_search"):
         want_bool(key)

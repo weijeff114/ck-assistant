@@ -206,6 +206,20 @@ def main():
     except Exception as exc:
         check("测试连接/单实例", False, repr(exc))
 
+
+    # ---------- 12. 界面缩放 / 字号 ----------
+    try:
+        import theme
+
+        s100 = theme.build_qss(1.0)
+        s130 = theme.build_qss(1.3)
+        check("字号倍率会改样式表", "font-size: 13px" in s100 and "font-size: 17px" in s130)
+        check("字号倍率超出范围会被夹住", theme.set_font_scale(5) == 1.6)
+        theme.set_font_scale(1.0)
+        check("默认界面缩放是 1.35", abs(float(engine_config.DEFAULT_CONFIG["ui_scale"]) - 1.35) < 0.01)
+    except Exception as exc:
+        check("界面缩放/字号", False, repr(exc))
+
     shutil.rmtree(tmp, ignore_errors=True)
     return finish()
 

@@ -14,20 +14,21 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
 from PyQt5.QtCore import Qt
 from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample,
                     probe_provider)
-from theme import APP_QSS, hi_dpi_pixmap
+from theme import qss, hi_dpi_pixmap, restyle_all, set_font_scale
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Cf 助手 v3.1 设置")
         self.setFixedSize(750, 850) # 窗口稍微加宽，方便查看
-        self.setStyleSheet(APP_QSS + "\nQDialog QLabel { color: #8A92A3; }\nQDialog QCheckBox { color: #C9D1E0; }")
+        self.setStyleSheet(qss())
         self.config = load_config()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(15)
         tabs = QTabWidget()
         tabs.setObjectName("settingsTabs")
+        self.tabs = tabs
         
         provider_tab = QWidget()
         provider_layout = QHBoxLayout(provider_tab)
@@ -131,14 +132,68 @@ class SettingsDialog(QDialog):
         self.bg_label = QLabel(f"当前背景：{self.config.get('background_image') or '默认(无)'}")
         self.bg_label.setWordWrap(True)
         appearance_layout.addWidget(self.bg_label)
-        btn_choose_bg = QPushButton("🖼️ 选择背景图片")
+        btn_choose_bg = QPushButton("选择背景图片")
         btn_choose_bg.setObjectName("chip")
+        btn_choose_bg.setCursor(Qt.PointingHandCursor)
         btn_choose_bg.clicked.connect(self.choose_bg)
-        appearance_layout.addWidget(btn_choose_bg)
-        btn_clear_bg = QPushButton("❌ 清除背景")
+        btn_clear_bg = QPushButton("清除背景")
         btn_clear_bg.setObjectName("danger")
+        btn_clear_bg.setCursor(Qt.PointingHandCursor)
         btn_clear_bg.clicked.connect(self.clear_bg)
-        appearance_layout.addWidget(btn_clear_bg)
+        row_bg = QHBoxLayout()
+        row_bg.addWidget(btn_choose_bg)
+        row_bg.addWidget(btn_clear_bg)
+        row_bg.addStretch()
+        appearance_layout.addLayout(row_bg)
+
+        line = QFrame()
+        line.setObjectName("divider")
+        line.setFrameShape(QFrame.HLine)
+        appearance_layout.addWidget(line)
+
+        ui_title = QLabel("界面缩放（整个窗口和文字一起放大）")
+        ui_title.setObjectName("panelTitle")
+        appearance_layout.addWidget(ui_title)
+        self.ui_scale_slider = QSlider(Qt.Horizontal)
+        self.ui_scale_slider.setMinimum(100)
+        self.ui_scale_slider.setMaximum(200)
+        self.ui_scale_slider.setSingleStep(5)
+        self.ui_scale_slider.setValue(int(round(float(self.config.get("ui_scale", 1.35)) * 100)))
+        self.ui_scale_slider.valueChanged.connect(self.update_ui_scale_label)
+        self.ui_scale_label = QLabel("")
+        self.ui_scale_label.setObjectName("muted")
+        row_ui = QHBoxLayout()
+        row_ui.addWidget(self.ui_scale_slider, 1)
+        row_ui.addWidget(self.ui_scale_label)
+        appearance_layout.addLayout(row_ui)
+        self.update_ui_scale_label(self.ui_scale_slider.value())
+        hint_ui = QLabel("改完点「保存所有设置」再重启生效；小屏幕调太大窗口会超出屏幕。")
+        hint_ui.setObjectName("faint")
+        hint_ui.setWordWrap(True)
+        appearance_layout.addWidget(hint_ui)
+        btn_restart = QPushButton("立即重启")
+        btn_restart.setObjectName("chip")
+        btn_restart.setCursor(Qt.PointingHandCursor)
+        btn_restart.clicked.connect(self.restart_app)
+        appearance_layout.addWidget(btn_restart, 0, Qt.AlignLeft)
+
+        font_title = QLabel("字号（只放大文字，拖动即时预览）")
+        font_title.setObjectName("panelTitle")
+        appearance_layout.addWidget(font_title)
+        self.font_scale_slider = QSlider(Qt.Horizontal)
+        self.font_scale_slider.setMinimum(85)
+        self.font_scale_slider.setMaximum(140)
+        self.font_scale_slider.setSingleStep(5)
+        self.font_scale_slider.setValue(int(round(float(self.config.get("font_scale", 1.0)) * 100)))
+        self.font_scale_slider.valueChanged.connect(self.update_font_scale_label)
+        self.font_scale_slider.sliderReleased.connect(self.apply_font_scale)
+        self.font_scale_label = QLabel("")
+        self.font_scale_label.setObjectName("muted")
+        row_font = QHBoxLayout()
+        row_font.addWidget(self.font_scale_slider, 1)
+        row_font.addWidget(self.font_scale_label)
+        appearance_layout.addLayout(row_font)
+        self.update_font_scale_label(self.font_scale_slider.value())
         appearance_layout.addStretch()
         tabs.addTab(appearance_tab, "外观设置")
 
@@ -368,6 +423,28 @@ class SettingsDialog(QDialog):
     def clear_bg(self):
         self.config["background_image"] = ""
         self.bg_label.setText("当前背景：默认（无）")
+    def update_ui_scale_label(self, value):
+        self.ui_scale_label.setText("当前 %.2f×" % (value / 100.0))
+
+    def update_font_scale_label(self, value):
+        self.font_scale_label.setText("当前 %.2f×" % (value / 100.0))
+
+    def apply_font_scale(self):
+        set_font_scale(self.font_scale_slider.value() / 100.0)
+        restyle_all()
+        self.config["font_scale"] = self.font_scale_slider.value() / 100.0
+
+    def restart_app(self):
+        import subprocess
+
+        try:
+            self.save()
+        except Exception:
+            pass
+        base = os.path.dirname(os.path.abspath(__file__))
+        subprocess.Popen([sys.executable, os.path.join(base, "main.py")], cwd=base)
+        QApplication.instance().quit()
+
     def save(self):
         self.config["context_length"] = self.context_slider.value()
         self.config["unlimited_memory"] = self.unlimited_cb.isChecked()
@@ -376,6 +453,8 @@ class SettingsDialog(QDialog):
         self.config["enable_offend_style"] = self.offend_cb.isChecked()
         self.config["personal_style"] = self.style_input.toPlainText().strip()
         self.config["input_height"] = self.input_height_slider.value()
+        self.config["ui_scale"] = self.ui_scale_slider.value() / 100.0
+        self.config["font_scale"] = self.font_scale_slider.value() / 100.0
         profiles = {}
         for row in range(self.session_table.rowCount()):
             s_name = self.session_table.item(row, 0).text()

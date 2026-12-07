@@ -233,3 +233,57 @@ QSlider::handle:horizontal {
 """
 
 APP_QSS = APP_QSS.replace("__CHEVRON__", _CHEVRON)
+# 对话框里的标签比正文浅一档
+APP_QSS += "\nQDialog QLabel { color: #8A92A3; }\nQDialog QCheckBox { color: #C9D1E0; }\n"
+
+_FONT_SCALE = 1.0
+
+
+def build_qss(font_scale=1.0):
+    """按字号倍率生成样式表：只缩放 font-size，布局尺寸不动。"""
+    try:
+        fs = float(font_scale)
+    except Exception:
+        fs = 1.0
+    fs = max(0.7, min(1.6, fs))
+    import re as _re
+
+    def _sub(m):
+        return "font-size: %dpx" % max(9, int(round(int(m.group(1)) * fs)))
+
+    return _re.sub(r"font-size:\s*(\d+)px", _sub, APP_QSS)
+
+
+def set_font_scale(font_scale):
+    """记住当前字号倍率（0.7–1.6），只影响后续新建的控件。"""
+    global _FONT_SCALE
+    try:
+        _FONT_SCALE = max(0.7, min(1.6, float(font_scale)))
+    except Exception:
+        _FONT_SCALE = 1.0
+    return _FONT_SCALE
+
+
+def get_font_scale():
+    return _FONT_SCALE
+
+
+def qss():
+    """当前字号倍率下的样式表。"""
+    return build_qss(_FONT_SCALE)
+
+
+def restyle_all():
+    """把当前样式表重新贴到所有顶层窗口（改字号后即时生效）。"""
+    from PyQt5.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return
+    sheet = qss()
+    for w in app.topLevelWidgets():
+        try:
+            w.setStyleSheet(sheet)
+        except Exception:
+            pass
+
