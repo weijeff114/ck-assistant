@@ -183,6 +183,34 @@ def test_lorebook_dict_value_renders_meaning():
     assert "罗德岛领袖" in engine._term_text({"meaning": "罗德岛领袖", "source": "x"})
 
 
+# ---------------------------------------------------------------- 词条表格 <-> 字典
+
+def test_lorebook_rows_keeps_order_and_unwraps_dict():
+    data = {"name": "x", "terms": {"甲": "一", "乙": {"meaning": "二", "source": "s"}, "丙": "{'meaning': '三'}"}}
+    rows = engine.lorebook_rows(data)
+    assert [r[0] for r in rows] == ["甲", "乙", "丙"]
+    assert rows[0][1] == "一"
+    assert "二" in rows[1][1]
+    assert "三" in rows[2][1]
+
+
+def test_lorebook_rows_tolerates_bad_input():
+    assert engine.lorebook_rows(None) == []
+    assert engine.lorebook_rows({"terms": "不是字典"}) == []
+
+
+def test_lorebook_from_rows_skips_blank_and_dedups():
+    rows = [("甲", "一"), ("  ", "空词条应跳过"), ("甲", "覆盖值"), ("乙", "二")]
+    data = engine.lorebook_from_rows(rows, "  测试书  ", "背景")
+    assert data["name"] == "测试书"
+    assert list(data["terms"].keys()) == ["甲", "乙"]
+    assert data["terms"]["甲"] == "覆盖值"
+
+
+def test_lorebook_from_rows_empty_name_falls_back():
+    assert engine.lorebook_from_rows([], "", "")["name"] == "默认"
+
+
 if __name__ == "__main__":
     # 不装 pytest 时的极简 runner
     failed = 0

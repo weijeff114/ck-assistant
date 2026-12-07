@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
                              QSizePolicy)
 from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QRectF, QEvent, QPropertyAnimation
 from PyQt5.QtGui import QColor, QPainter, QPixmap, QPainterPath, QImage, QLinearGradient, QIcon, QFont
+import engine
 from engine import (load_config, save_config, DEFAULT_CONFIG, load_history, 
                     clear_history, clear_context, extract_style_from_sample, delete_history_item)
 from ui_worker import Worker
@@ -1056,101 +1057,316 @@ class CfWindow(QWidget):
 
 
 class LorebookManagerDialog(QDialog):
-    """多世界书管理对话框：列出 / 载入 / 新建 / 保存 / 删除 / 应用启用。"""
+    """世界书管理：左边书目，右边「词条表格」（可增删改、上下移）+ JSON 高级视图。"""
+
+    COLS = ("词条", "解释")
 
     def __init__(self, parent=None):
         super().__init__(parent)
         import json as _json
+
         self._json = _json
         self._current = None
         self._workers = []
+        self._loading = False
+
         self.setWindowTitle("世界书管理")
         self.setModal(True)
-        self.resize(540, 600)
+        self.resize(880, 660)
         self.setStyleSheet(qss())
-        main = QVBoxLayout(self)
-        main.setContentsMargins(18, 16, 18, 16)
-        main.setSpacing(10)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 16, 18, 16)
+        root.setSpacing(10)
 
         head = QLabel("世界书")
         head.setObjectName("panelTitle")
-        main.addWidget(head)
+        root.addWidget(head)
 
-        sub = QLabel("挑一本作为背景设定；也可以自己写词条，或让 AI 联网编一本。")
+        sub = QLabel("挑一本作为背景设定；一条词条一行，填好点保存。想让 AI 联网编一本就点「AI 编书」。")
         sub.setObjectName("muted")
         sub.setWordWrap(True)
-        main.addWidget(sub)
+        root.addWidget(sub)
 
-        # 上部：知识包列表
+        body = QHBoxLayout()
+        body.setSpacing(14)
+        root.addLayout(body, stretch=1)
+
+        # ---- 左：书目
+        left = QVBoxLayout()
+        left.setSpacing(6)
+        left_title = QLabel("知识包")
+        left_title.setObjectName("muted")
+        left.addWidget(left_title)
         self.list_w = QListWidget()
         self.list_w.setObjectName("boxed")
-        self.list_w.setMinimumHeight(120)
+        self.list_w.setFixedWidth(180)
+        self.list_w.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list_w.setTextElideMode(Qt.ElideRight)
         self.list_w.itemClicked.connect(self.on_select)
-        main.addWidget(self.list_w, stretch=1)
+        left.addWidget(self.list_w, stretch=1)
+        body.addLayout(left)
 
-        # 中部：JSON 编辑器
-        editor_label = QLabel("内容（JSON）")
-        editor_label.setObjectName("muted")
-        main.addWidget(editor_label)
+        # ---- 右：编辑器
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        body.addLayout(right, stretch=1)
+
+        form_row = QHBoxLayout()
+        form_row.setSpacing(8)
+        name_label = QLabel("书名")
+        name_label.setObjectName("muted")
+        self.name_edit = QLineEdit()
+        self.name_edit.setPlaceholderText("这本世界书叫什么")
+        form_row.addWidget(name_label)
+        form_row.addWidget(self.name_edit, stretch=1)
+        right.addLayout(form_row)
+
+        desc_row = QHBoxLayout()
+        desc_row.setSpacing(8)
+        desc_label = QLabel("背景")
+        desc_label.setObjectName("muted")
+        desc_label.setAlignment(Qt.AlignTop)
+        self.desc_edit = QTextEdit()
+        self.desc_edit.setPlaceholderText("一段背景设定，例如：明日方舟的泰拉世界，源石与感染者……")
+        self.desc_edit.setFixedHeight(64)
+        desc_row.addWidget(desc_label)
+        desc_row.addWidget(self.desc_edit, stretch=1)
+        right.addLayout(desc_row)
+
+        self.tabs = QTabWidget()
+        right.addWidget(self.tabs, stretch=1)
+
+        # 表格页
+        table_page = QWidget()
+        table_lay = QVBoxLayout(table_page)
+        table_lay.setContentsMargins(10, 10, 10, 10)
+        table_lay.setSpacing(8)
+
+        self.table = QTableWidget(0, len(self.COLS))
+        self.table.setHorizontalHeaderLabels(list(self.COLS))
+        self.table.verticalHeader().setDefaultSectionSize(30)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.table.setColumnWidth(0, 160)
+        self.table.setWordWrap(True)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setEditTriggers(
+            QTableWidget.DoubleClicked | QTableWidget.SelectedClicked | QTableWidget.EditKeyPressed
+        )
+        table_lay.addWidget(self.table, stretch=1)
+
+        row_btn = QHBoxLayout()
+        row_btn.setSpacing(8)
+        self.btn_add_row = QPushButton("＋ 加词条")
+        self.btn_add_row.setObjectName("chip")
+        self.btn_add_row.clicked.connect(self.add_row)
+        self.btn_del_row = QPushButton("－ 删除选中")
+        self.btn_del_row.setObjectName("danger")
+        self.btn_del_row.clicked.connect(self.del_rows)
+        self.btn_up = QPushButton("↑ 上移")
+        self.btn_up.setObjectName("chip")
+        self.btn_up.clicked.connect(lambda: self.move_row(-1))
+        self.btn_down = QPushButton("↓ 下移")
+        self.btn_down.setObjectName("chip")
+        self.btn_down.clicked.connect(lambda: self.move_row(1))
+        row_btn.addWidget(self.btn_add_row)
+        row_btn.addWidget(self.btn_del_row)
+        row_btn.addWidget(self.btn_up)
+        row_btn.addWidget(self.btn_down)
+        row_btn.addStretch(1)
+        self.row_count_label = QLabel("")
+        self.row_count_label.setObjectName("muted")
+        row_btn.addWidget(self.row_count_label)
+        table_lay.addLayout(row_btn)
+        self.tabs.addTab(table_page, "词条表格")
+
+        # JSON 页（高级）
+        json_page = QWidget()
+        json_lay = QVBoxLayout(json_page)
+        json_lay.setContentsMargins(10, 10, 10, 10)
+        json_lay.setSpacing(8)
+        json_hint = QLabel("直接改 JSON 也行；切回「词条表格」会按你改的内容重新排表（格式错了会提示）。")
+        json_hint.setObjectName("muted")
+        json_hint.setWordWrap(True)
+        json_lay.addWidget(json_hint)
         self.editor = QTextEdit()
         self.editor.setPlaceholderText('{"name": "书名", "description": "简介", "terms": {"词条": "解释"}}')
-        self.editor.setStyleSheet("QTextEdit { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }")
-        main.addWidget(self.editor, stretch=2)
+        self.editor.setStyleSheet(
+            "QTextEdit { font-family: Consolas, 'Courier New', monospace; font-size: 13px; }"
+        )
+        json_lay.addWidget(self.editor, stretch=1)
+        self.tabs.addTab(json_page, "JSON")
+        self.tabs.currentChanged.connect(self.on_tab_changed)
 
-        # 应用启用勾选
+        # 应用启用
         self.apply_check = QCheckBox("设为当前会话启用（保存后立即生效）")
-        main.addWidget(self.apply_check)
+        right.addWidget(self.apply_check)
 
-        # AI 工具行（联网查梗）
-        ai_row = QHBoxLayout()
-        ai_row.setSpacing(8)
+        # 工具行
+        tool_row = QHBoxLayout()
+        tool_row.setSpacing(8)
         self.btn_meme = QPushButton("联网查梗")
         self.btn_meme.setObjectName("chip")
         self.btn_meme.setToolTip("联网搜索某个梗/黑话的含义，结果可复制进知识包")
         self.btn_meme.clicked.connect(self.lookup_meme)
-        ai_row.addWidget(self.btn_meme)
-        ai_row.addStretch(1)
-        main.addLayout(ai_row)
-
-        # 按钮行
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
-        self.btn_refresh = QPushButton("刷新")
-        self.btn_refresh.setObjectName("chip")
-        self.btn_refresh.clicked.connect(self.refresh_list)
         self.btn_new = QPushButton("新建")
         self.btn_new.setObjectName("chip")
         self.btn_new.clicked.connect(self.new_book)
-        self.btn_del = QPushButton("删除")
+        self.btn_refresh = QPushButton("刷新")
+        self.btn_refresh.setObjectName("chip")
+        self.btn_refresh.clicked.connect(self.refresh_list)
+        self.btn_del = QPushButton("删除本书")
         self.btn_del.setObjectName("danger")
         self.btn_del.clicked.connect(self.delete_book)
         self.btn_ai_book = QPushButton("AI 编书")
         self.btn_ai_book.setObjectName("chip")
         self.btn_ai_book.setToolTip("输入主题，AI 联网搜索并自动生成一本世界书")
         self.btn_ai_book.clicked.connect(self.ai_book)
-        self.btn_save = QPushButton("保存")
-        self.btn_save.setObjectName("primary")
-        self.btn_save.setFixedSize(88, 34)
-        self.btn_save.clicked.connect(self.save_book)
+        tool_row.addWidget(self.btn_meme)
+        tool_row.addWidget(self.btn_new)
+        tool_row.addWidget(self.btn_refresh)
+        tool_row.addWidget(self.btn_del)
+        tool_row.addWidget(self.btn_ai_book)
+        tool_row.addStretch(1)
         self.btn_close = QPushButton("关闭")
         self.btn_close.setObjectName("ghost")
         self.btn_close.clicked.connect(self.accept)
-        btn_row.addWidget(self.btn_refresh)
-        btn_row.addWidget(self.btn_new)
-        btn_row.addWidget(self.btn_del)
-        btn_row.addWidget(self.btn_ai_book)
-        btn_row.addStretch(1)
-        btn_row.addWidget(self.btn_close)
-        btn_row.addWidget(self.btn_save)
-        main.addLayout(btn_row)
+        self.btn_save = QPushButton("保存")
+        self.btn_save.setObjectName("primary")
+        self.btn_save.setFixedSize(96, 36)
+        self.btn_save.clicked.connect(self.save_book)
+        tool_row.addWidget(self.btn_close)
+        tool_row.addWidget(self.btn_save)
+        right.addLayout(tool_row)
 
         self.refresh_list()
+        if self.list_w.count():
+            self.list_w.setCurrentRow(0)
+            self.on_select(self.list_w.item(0))
+
+    # ---------------- 表格 <-> 数据
+
+    def _set_rows(self, rows):
+        self._loading = True
+        try:
+            self.table.setRowCount(0)
+            for key, val in rows:
+                self._append_row(key, val)
+        finally:
+            self._loading = False
+        self.table.resizeRowsToContents()
+        for r in range(self.table.rowCount()):
+            if self.table.rowHeight(r) > 84:
+                self.table.setRowHeight(r, 84)
+        self._update_count()
+
+    def _append_row(self, key="", val=""):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self._set_row_values(r, key, val)
+
+    def _rows(self):
+        rows = []
+        for r in range(self.table.rowCount()):
+            k = self.table.item(r, 0)
+            v = self.table.item(r, 1)
+            rows.append(((k.text() if k else ""), (v.text() if v else "")))
+        return rows
+
+    def _update_count(self, extra=""):
+        n = self.table.rowCount()
+        text = "共 %d 条词条" % n
+        if n == 0 and not extra:
+            text += "  ·  点「＋ 加词条」开始写"
+        if extra:
+            text += "  ·  " + extra
+        self.row_count_label.setText(text)
+
+    def _load_into_widgets(self, data, name=None):
+        self._current = name or (data.get("name") if isinstance(data, dict) else None)
+        self.name_edit.setText((data.get("name") if isinstance(data, dict) else "") or "")
+        self.desc_edit.setPlainText((data.get("description") if isinstance(data, dict) else "") or "")
+        self._set_rows(engine.lorebook_rows(data))
+        self.editor.setPlainText(self._json.dumps(data, ensure_ascii=False, indent=2))
+        try:
+            self.apply_check.setChecked(
+                bool(self._current) and self._current in (load_config().get("selected_lorebooks") or [])
+            )
+        except Exception:
+            pass
+
+    def add_row(self):
+        self._append_row("", "")
+        self._update_count()
+        r = self.table.rowCount() - 1
+        self.table.setCurrentCell(r, 0)
+        self.table.editItem(self.table.item(r, 0))
+
+    def del_rows(self):
+        rows = sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True)
+        if not rows:
+            QMessageBox.information(self, "提示", "先在表格里选中要删除的行")
+            return
+        for r in rows:
+            self.table.removeRow(r)
+        self._update_count()
+
+    def move_row(self, delta):
+        r = self.table.currentRow()
+        if r < 0:
+            QMessageBox.information(self, "提示", "先选中一行再移动")
+            return
+        target = r + delta
+        if not (0 <= target < self.table.rowCount()):
+            return
+        k1, v1 = self._row_values(r)
+        k2, v2 = self._row_values(target)
+        self._set_row_values(r, k2, v2)
+        self._set_row_values(target, k1, v1)
+        self.table.setCurrentCell(target, 0)
+
+    def _row_values(self, r):
+        k = self.table.item(r, 0)
+        v = self.table.item(r, 1)
+        return (k.text() if k else ""), (v.text() if v else "")
+
+    def _set_row_values(self, r, key, val):
+        for col, text in ((0, key), (1, val)):
+            item = QTableWidgetItem(str(text))
+            item.setToolTip(str(text))
+            self.table.setItem(r, col, item)
+
+    def on_tab_changed(self, index):
+        if self._loading:
+            return
+        if index == 1:
+            data = engine.lorebook_from_rows(
+                self._rows(), self.name_edit.text(), self.desc_edit.toPlainText()
+            )
+            self.editor.setPlainText(self._json.dumps(data, ensure_ascii=False, indent=2))
+        else:
+            try:
+                data = self._json.loads(self.editor.toPlainText() or "{}")
+            except Exception as e:
+                QMessageBox.warning(self, "JSON 解析失败", "先修好 JSON 再切回表格：\n%s" % e)
+                self.tabs.blockSignals(True)
+                self.tabs.setCurrentIndex(1)
+                self.tabs.blockSignals(False)
+                return
+            if not isinstance(data, dict):
+                QMessageBox.warning(self, "格式不对", "最外层应该是一个对象 {}")
+                return
+            self.name_edit.setText(str(data.get("name") or self._current or ""))
+            self.desc_edit.setPlainText(str(data.get("description") or ""))
+            self._set_rows(engine.lorebook_rows(data))
+
+    # ---------------- 列表
 
     def refresh_list(self):
         self.list_w.clear()
         try:
-            from engine import list_lorebooks
-            for bn in list_lorebooks():
+            for bn in engine.list_lorebooks():
                 self.list_w.addItem(bn)
         except Exception:
             pass
@@ -1158,90 +1374,109 @@ class LorebookManagerDialog(QDialog):
     def on_select(self, item):
         name = item.text()
         try:
-            from engine import load_lorebook
-            data = load_lorebook(name)
-            self.editor.setPlainText(self._json.dumps(data, ensure_ascii=False, indent=2))
-            self._current = name
+            data = engine.load_lorebook(name)
         except Exception:
-            self.editor.setPlainText("")
+            data = {"name": name, "description": "", "terms": {}}
+        self._load_into_widgets(data, name)
+
+    # ---------------- 保存 / 新建 / 删除
 
     def save_book(self):
         try:
-            from engine import save_lorebook
-            text = self.editor.toPlainText()
-            data = self._json.loads(text)
-            name = data.get("name") or self._current or "默认"
-            data["name"] = name
-            if save_lorebook(data):
-                self.refresh_list()
-                if self.apply_check.isChecked():
-                    cfg = load_config()
-                    sel = cfg.get("selected_lorebooks", []) or []
-                    if name not in sel:
-                        sel.append(name)
-                    cfg["selected_lorebooks"] = sel
-                    save_config(cfg)
-                QMessageBox.information(self, "完成", "已保存知识包")
+            rows = self._rows()
+            name = self.name_edit.text().strip() or self._current or "默认"
+            data = engine.lorebook_from_rows(rows, name, self.desc_edit.toPlainText())
+            if not data["terms"]:
+                ok = QMessageBox.question(
+                    self, "还没写词条", "这本书一条词条都没有，仍然保存吗？"
+                )
+                if ok != QMessageBox.Yes:
+                    return
+            old_name = self._current
+            if not engine.save_lorebook(data):
+                QMessageBox.warning(self, "失败", "保存世界书失败")
+                return
+
+            cfg = load_config()
+            sel = list(cfg.get("selected_lorebooks") or [])
+            if old_name and old_name != name and old_name in sel:
+                sel.remove(old_name)
+            if self.apply_check.isChecked():
+                if name not in sel:
+                    sel.append(name)
             else:
-                QMessageBox.warning(self, "失败", "保存知识包失败")
+                if name in sel:
+                    sel.remove(name)
+            cfg["selected_lorebooks"] = sel
+            save_config(cfg)
+
+            self._current = name
+            self.refresh_list()
+            self._update_count("已保存")
+            QMessageBox.information(self, "完成", "已保存《%s》，共 %d 条词条" % (name, len(data["terms"])))
         except Exception as e:
-            QMessageBox.warning(self, "格式错误", f"JSON 解析失败：{e}")
+            QMessageBox.warning(self, "保存失败", str(e))
 
     def new_book(self):
-        text, ok = QInputDialog.getText(self, "新建世界书", "请输入新知识包名称：")
-        if ok and text.strip():
-            name = text.strip()
-            from engine import save_lorebook
-            data = {"name": name, "description": "", "terms": {}}
-            save_lorebook(data)
-            self.refresh_list()
-            self.editor.setPlainText(self._json.dumps(data, ensure_ascii=False, indent=2))
-            self._current = name
+        text, ok = QInputDialog.getText(self, "新建世界书", "请输入新世界书名称：")
+        if not (ok and text.strip()):
+            return
+        name = text.strip()
+        data = {"name": name, "description": "", "terms": {}}
+        if not engine.save_lorebook(data):
+            QMessageBox.warning(self, "失败", "创建失败")
+            return
+        self.refresh_list()
+        items = self.list_w.findItems(name, Qt.MatchExactly)
+        if items:
+            self.list_w.setCurrentItem(items[0])
+        self._load_into_widgets(data, name)
 
     def delete_book(self):
         item = self.list_w.currentItem()
         if item is None:
-            QMessageBox.warning(self, "提示", "请先在列表中选择要删除的知识包")
+            QMessageBox.warning(self, "提示", "请先在左边选择要删除的世界书")
             return
         name = item.text()
         if name == "默认":
-            QMessageBox.warning(self, "提示", "默认知识包不可删除")
+            QMessageBox.warning(self, "提示", "默认世界书不可删除")
             return
-        from engine import delete_lorebook
-        if delete_lorebook(name):
+        if QMessageBox.question(self, "确认", "确定删除《%s》？删了就找不回来了" % name) != QMessageBox.Yes:
+            return
+        if engine.delete_lorebook(name):
             cfg = load_config()
-            sel = cfg.get("selected_lorebooks", []) or []
+            sel = list(cfg.get("selected_lorebooks") or [])
             if name in sel:
                 sel.remove(name)
             cfg["selected_lorebooks"] = sel
             save_config(cfg)
             self.refresh_list()
+            self._current = None
+            self.name_edit.clear()
+            self.desc_edit.clear()
+            self._set_rows([])
             self.editor.clear()
-            QMessageBox.information(self, "完成", f"已删除知识包《{name}》")
+            QMessageBox.information(self, "完成", "已删除《%s》" % name)
+
+    # ---------------- AI
 
     def ai_book(self):
-        """AI 自动编书：输入主题，联网搜索收集资料，自动生成并保存一本新世界书。
-
-        耗时 1～2 分钟，放到子线程里跑，界面不冻结。
-        """
-        topic, ok = QInputDialog.getText(self,
-            "AI 编书",
-            "请输入主题（例如：王者荣耀 孙尚香、明日方舟 世界观、某主播的梗）")
+        """AI 自动编书：输入主题，联网搜索收集资料，自动生成并保存一本新世界书。"""
+        topic, ok = QInputDialog.getText(
+            self, "AI 编书", "请输入主题（例如：王者荣耀 孙尚香、明日方舟 世界观、某主播的梗）"
+        )
         if not ok or not topic.strip():
             return
         topic = topic.strip()
-
-        book_name, ok2 = QInputDialog.getText(self,
-            "AI 编书",
-            "给这本世界书起个名字（留空则使用主题名）：",
-            text=topic)
+        book_name, ok2 = QInputDialog.getText(
+            self, "AI 编书", "给这本世界书起个名字（留空则使用主题名）：", text=topic
+        )
         book_name = (book_name.strip() if ok2 and book_name.strip() else topic)
 
-        from engine import auto_write_lorebook_from_topic
         self.btn_ai_book.setEnabled(False)
         self.btn_ai_book.setText("编书中…")
         worker = Worker(
-            lambda: auto_write_lorebook_from_topic(topic, book_name=book_name),
+            lambda: engine.auto_write_lorebook_from_topic(topic, book_name=book_name),
             parent=self,
         )
         worker.done.connect(lambda result: self._on_ai_book_done(book_name, result))
@@ -1255,30 +1490,32 @@ class LorebookManagerDialog(QDialog):
             QMessageBox.warning(self, "AI 编书失败", result["__worker_error__"])
             return
         if not isinstance(result, dict) or result.get("error"):
-            QMessageBox.warning(self, "AI 编书失败",
-                (result if isinstance(result, dict) else {}).get("error", "未知错误"))
+            QMessageBox.warning(
+                self, "AI 编书失败",
+                (result if isinstance(result, dict) else {}).get("error", "未知错误"),
+            )
             return
 
         name = result.get("name") or book_name
-        if not self.list_w.findItems(name, Qt.MatchExactly):
-            self.list_w.addItem(name)
-        self.editor.setPlainText(self._json.dumps(result, ensure_ascii=False, indent=2))
-        self._current = name
         self.refresh_list()
-        QMessageBox.information(self, "AI 编书",
-            "已生成世界书“" + name + "”并保存！\n内容已加载到编辑器，可继续编辑后保存。")
+        items = self.list_w.findItems(name, Qt.MatchExactly)
+        if items:
+            self.list_w.setCurrentItem(items[0])
+        self._load_into_widgets(result, name)
+        QMessageBox.information(
+            self, "AI 编书",
+            "已生成《%s》，共 %d 条词条。\n可以直接在表格里改，改完点保存。" % (name, len(result.get("terms") or {})),
+        )
 
     def lookup_meme(self):
         """联网查梗：搜索某个梗/黑话的含义，只读展示，可复制进知识包。"""
-        word, ok = QInputDialog.getText(self, "联网查梗",
-            "要查的词（梗 / 黑话 / 角色名）：")
+        word, ok = QInputDialog.getText(self, "联网查梗", "要查的词（梗 / 黑话 / 角色名）：")
         if not ok or not word.strip():
             return
         word = word.strip()
-        from engine import web_search
         self.btn_meme.setEnabled(False)
         self.btn_meme.setText("查询中…")
-        worker = Worker(lambda: web_search(word, max_results=5), parent=self)
+        worker = Worker(lambda: engine.web_search(word, max_results=5), parent=self)
         worker.done.connect(lambda results: self._on_meme_results(word, results))
         self._workers.append(worker)
         worker.start()
@@ -1312,4 +1549,3 @@ class LorebookManagerDialog(QDialog):
         btn_ok.clicked.connect(dlg.accept)
         lay.addWidget(btn_ok)
         dlg.exec_()
-

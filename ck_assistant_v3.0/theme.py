@@ -187,7 +187,19 @@ QScrollArea > QWidget > QWidget { background: transparent; }
 QScrollArea#resultScroll { background: transparent; border: none; }
 QScrollArea#resultScroll > QWidget > QWidget { background: transparent; }
 
-QTableWidget { background: #141821; border: 1px solid #262C38; border-radius: 8px; gridline-color: #242A36; }
+QTableWidget {
+    background: #141821; alternate-background-color: #161B24;
+    border: 1px solid #262C38; border-radius: 10px;
+    gridline-color: #1E2430; selection-background-color: rgba(91, 140, 255, 0.16);
+    selection-color: #E6E9EF; padding: 2px;
+}
+QTableWidget::item { padding: 4px 8px; }
+QHeaderView { background: #141821; }
+QHeaderView::section {
+    background: #171B24; color: #8A92A3; border: none;
+    border-bottom: 1px solid #262C38; padding: 6px 8px;
+}
+QTableCornerButton::section { background: #171B24; border: none; }
 QHeaderView::section { background: #1B2029; color: #8A92A3; border: none; padding: 6px; }
 
 /* ---------- 滚动条 ---------- */

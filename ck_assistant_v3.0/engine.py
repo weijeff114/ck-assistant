@@ -1043,6 +1043,43 @@ def lorebook_prompt_for(book_name="默认", max_terms=20, chat_text=None, max_ch
         return desc
     return desc + "【世界书词条】\n" + "\n".join(lines) + "\n"
 
+def lorebook_rows(data):
+    """把一本书的 terms 拆成 [(词条, 解释), ...]，顺序即写入顺序。
+
+    兼容三种写法：字符串值、{"meaning": ..., "source": ...} 字典、以及旧书里
+    "{'meaning': ...}" 这种字符串化的字典。
+    """
+    if not isinstance(data, dict):
+        return []
+    terms = data.get("terms")
+    if not isinstance(terms, dict):
+        return []
+    rows = []
+    for k, v in terms.items():
+        rows.append((str(k), _term_text(v)))
+    return rows
+
+
+def lorebook_from_rows(rows, name, description=""):
+    """把 [(词条, 解释), ...] 组装成可直接 save_lorebook 的字典。
+
+    空词条行会被跳过；重复词条保留第一次出现的位置，值取最后一次（后写覆盖）。
+    """
+    terms = {}
+    for row in rows or []:
+        if not isinstance(row, (list, tuple)) or len(row) < 2:
+            continue
+        key = str(row[0] or "").strip()
+        if not key:
+            continue
+        terms[key] = str(row[1] or "")
+    return {
+        "name": str(name or "").strip() or "默认",
+        "description": str(description or ""),
+        "terms": terms,
+    }
+
+
 def ask_model(system, user, temperature=0.8):
     """统一的模型调用封装,返回模型回复文本。"""
     messages = [
