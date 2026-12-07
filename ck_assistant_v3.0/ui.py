@@ -62,6 +62,7 @@ class BackgroundFrame(QFrame):
         path = QPainterPath()
         path.addRoundedRect(rect, 24, 24)
         painter.setClipPath(path)
+        painter.fillRect(rect, QColor(22, 26, 34))
         if self.bg_image and os.path.exists(self.bg_image):
             pixmap = QPixmap(self.bg_image)
             if not pixmap.isNull():
@@ -74,8 +75,8 @@ class BackgroundFrame(QFrame):
         painter.drawRoundedRect(rect, 24, 24)
     def draw_gradient(self, painter, rect):
         gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, QColor(24, 28, 37, 252))
-        gradient.setColorAt(1, QColor(16, 19, 25, 252))
+        gradient.setColorAt(0, QColor(24, 28, 37, 255))
+        gradient.setColorAt(1, QColor(16, 19, 25, 255))
         painter.fillRect(rect, gradient)
 
 class ProfileDialog(QDialog):
@@ -117,6 +118,16 @@ from ui_settings import SettingsDialog
 
 
 class CfWindow(QWidget):
+
+    def paintEvent(self, event):
+        """窗口层先铺一层不透明圆角底：子控件之间万一有 1px 缝，也不会透出桌面。"""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(0, 0, self.width(), self.height())
+        path = QPainterPath()
+        path.addRoundedRect(rect, 24, 24)
+        painter.setClipPath(path)
+        painter.fillRect(rect, QColor(22, 26, 34))
     update_signal = pyqtSignal(dict)
     analyze_requested = pyqtSignal()
     regenerate_requested = pyqtSignal(str)
@@ -143,11 +154,8 @@ class CfWindow(QWidget):
         main_outer_layout.setSpacing(10)
 
         self.container = BackgroundFrame()
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(36)
-        shadow.setOffset(0, 10)
-        shadow.setColor(QColor(0, 0, 0, 160))
-        self.container.setGraphicsEffect(shadow)
+        # 注意：这里以前挂过 QGraphicsDropShadowEffect，但它会把容器渲染到离屏位图，
+        # 在 1px 边上留下透明的缝（深色壁纸下表现为一条亮线），所以去掉阴影，只留边框。
 
         self.inner_layout = QVBoxLayout(self.container)
         self.inner_layout.setContentsMargins(22, 18, 22, 16)
