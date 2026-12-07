@@ -250,6 +250,16 @@ def main():
     except Exception as exc:
         check("重试/流式/历史删除", False, repr(exc))
 
+    # 表情素材（8 张）与文案字典必须一一对应
+    _assets = os.path.join(os.path.dirname(os.path.abspath(ui.__file__)), "assets")
+    check(
+        "八张表情素材齐全，且 MASCOT_TEXT 一一对应",
+        sorted(ui.MASCOT_FILES) == sorted(ui.MASCOT_TEXT)
+        and len(ui.MASCOT_FILES) == 8
+        and all(os.path.exists(os.path.join(_assets, v)) for v in ui.MASCOT_FILES.values()),
+        f"{sorted(ui.MASCOT_FILES)}",
+    )
+
     shutil.rmtree(tmp, ignore_errors=True)
     return finish()
 
@@ -262,6 +272,18 @@ def finish():
     print("✅ 全部通过")
     return 0
 
+
+    check(
+        "八张表情素材齐全，且 MASCOT_TEXT 一一对应",
+        (lambda: (
+            sorted(ui.MASCOT_FILES) == sorted(ui.MASCOT_TEXT)
+            and len(ui.MASCOT_FILES) == 8
+            and all(
+                os.path.exists(os.path.join(APP, "assets", v))
+                for v in ui.MASCOT_FILES.values()
+            )
+        ))(),
+    )
 
 if __name__ == "__main__":
     sys.exit(main())

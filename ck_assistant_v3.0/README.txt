@@ -15,7 +15,7 @@
    ▸ 界面重做：新增 theme.py（一套颜色令牌 + 全局样式表），主窗口、设置页、
      世界书面板、前情提要、帮助页统一成"深色中性 + 单一蓝色强调"，
      去掉满屏 emoji 和七种荧光色；结果区改成可滚动，回复按风格分色；
-   ▸ 吉祥物：Q 版猫头鹰小助手（assets/ 下四张表情：平常 / 思考 / 高兴 / 抱歉），
+   ▸ 吉祥物：Q 版猫头鹰小助手（assets/ 下八张表情：平常 / 打招呼 / 思考 / 高兴 / 得意 / 担心 / 抱歉 / 眨眼），
      分析时变"思考"、出错变"抱歉"、复制成功和分析完成弹一个底部小浮层；
    ▸ 网页版默认只监听本机，要手机访问必须加 --lan 并用带 token 的地址；
    ▸ 新增 tests/smoke.py（45 项不联网自检）与 tests/screenshots.py（重新生成截图）；
@@ -328,7 +328,7 @@
     ├── ui.py / ui_settings.py     主界面 / 设置面板
     ├── ui_worker.py               把联网/AI 编书这类慢操作丢到子线程（别删）
     ├── theme.py                   配色令牌 + 全局样式表（想换配色改这个文件）
-    ├── assets\                     吉祥物四表情 + 下拉箭头图标
+    ├── assets\                     吉祥物八表情 + 下拉箭头图标
     │   ├── chevron.png            下拉框箭头（theme.py 引用）
     │   ├── mascot.png             扁平款（窗口/任务栏/托盘图标，32px 也清晰）
     │   ├── mascot-anime.png       二次元款·平常（空态大图）
@@ -395,13 +395,19 @@
      也可以直接改 config.json 的 "ui_scale" / "font_scale"，或临时设环境变量 CF_UI_SCALE=1.5。
      技术上是 theme.py 的 build_qss(font_scale)：把样式表里所有 font-size 按倍率重算。
 
-  ▸ 界面上的小助手有四种表情（assets\ 下四张 PNG，同一角色局部重绘出来的）：
-      平常 idle  —— 等你贴聊天记录
-      思考 think —— 分析进行中
-      高兴 happy —— 复制成功、分析完成、重新生成完成（底部浮层里的小图）
-      抱歉 sorry —— 分析失败（Key 失效 / 网络不通）
+  ▸ 界面上的小助手有八种表情（assets\ 下八张 PNG，都是同一张底图局部重绘出来的）：
+      平常 idle    —— 等你贴聊天记录
+      打招呼 greet —— 程序刚启动的头 3.5 秒
+      思考 think   —— 分析进行中（副标题会显示"已收到 N 字…"）
+      高兴 happy   —— 分析完成（危险不高、好感也不高时）
+      得意 smug    —— 分析完成且好感度 ≥ 80（浮层写"把握挺大"）
+      担心 worried —— 分析完成且危险等级 ≥ 7（浮层写"先降火"）
+      抱歉 sorry   —— 分析失败（Key 失效 / 网络不通）
+      眨眼 wink    —— 复制回复成功时的浮层小图
     对应 ui.py 里的 MASCOT_FILES / MASCOT_TEXT 和 set_mascot(state)；
     想加表情就再放一张 PNG 并在这两个字典里补一行。
+    这些图是 aidraw（本地 SD，animagine-xl-4.0）出图后抠白底 + 描深色边 + 底部淡出做的，
+    build_states.py 里记着参数；一次性重做全部表情：python build_states.py。
 
   ▸ 底部浮层：ui.py 的 show_toast(text, state="happy", msec=1800)，
     160ms 从下往上滑 12px 出现，到时自动消失，不挡你正在看的分析结果。

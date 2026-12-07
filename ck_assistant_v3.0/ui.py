@@ -25,15 +25,23 @@ MASCOT_PATH = os.path.join(_ASSET_DIR, "mascot-anime.png")
 MASCOT_FLAT_PATH = os.path.join(_ASSET_DIR, "mascot.png")
 MASCOT_FILES = {
     "idle": "mascot-anime.png",
+    "greet": "mascot-greet.png",
     "think": "mascot-think.png",
     "happy": "mascot-happy.png",
+    "smug": "mascot-smug.png",
+    "worried": "mascot-worried.png",
     "sorry": "mascot-sorry.png",
+    "wink": "mascot-wink.png",
 }
 MASCOT_TEXT = {
     "idle": ("准备好了", "贴一段聊天记录，我给你三个回法"),
+    "greet": ("我回来了", "贴一段聊天记录，我帮你看怎么回"),
     "think": ("正在看这段聊天…", "通常 10–30 秒，取决于模型速度"),
     "happy": ("看完了", "下面就是判断和三个回法"),
+    "smug": ("这把稳了", "好感度很高，按第一条回就行"),
+    "worried": ("这话有点险", "危险等级偏高，建议先降火"),
     "sorry": ("这次没看成", "检查一下 API Key 或网络，再点一次"),
+    "wink": ("已经复制了", "直接粘给对方就行"),
 }
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
 from theme import qss, hi_dpi_pixmap
@@ -875,7 +883,7 @@ class CfWindow(QWidget):
         original_text = btn.text()
         btn.setText("✅ 已复制到剪贴板！")
         QTimer.singleShot(1200, lambda: btn.setText(original_text))
-        self.show_toast("已复制 · 直接粘给对方", "happy", 1600)
+        self.show_toast("已复制 · 直接粘给对方", "wink", 1600)
 
     def on_regenerate_single(self, text):
         reason, ok = QInputDialog.getText(self, "不满意", "哪里不满意？（例如：太官方了、太长了）")

@@ -149,6 +149,18 @@ except Exception:
 window.show()
 _mark_started()
 
+# 刚启动先打个招呼，3.5 秒后回到平常脸
+try:
+    from PyQt5.QtCore import QTimer as _QTimer
+
+    window.set_mascot("greet")
+    _QTimer.singleShot(
+        3500,
+        lambda: window.set_mascot("idle") if window._mascot_state == "greet" else None,
+    )
+except Exception:
+    pass
+
 
 def _focus_existing():
     """第二个实例点开时，把已有窗口叫到前台。"""
@@ -211,8 +223,25 @@ def update_ui_after_analysis(result):
         if window.is_history_open:
             window.refresh_history_list()
         window.show_status("分析完成")
-        toast_text = "重新生成完成 · 已存进历史" if result.get("_regenerated") else "分析完成 · 已存进历史"
-        window.show_toast(toast_text, "happy", 2000)
+        # 按结果挑表情：危险高 → 担心；好感高 → 得意；其它 → 高兴
+        try:
+            _danger = int(result.get("danger_level") or 0)
+        except Exception:
+            _danger = 0
+        try:
+            _aff = int(result.get("affinity_score") or 0)
+        except Exception:
+            _aff = 0
+        if _danger >= 7:
+            _state = "worried"
+            toast_text = "分析完成 · 这话有点危险，先降火"
+        elif _aff >= 80:
+            _state = "smug"
+            toast_text = "分析完成 · 把握挺大，按第一条回"
+        else:
+            _state = "happy"
+            toast_text = "重新生成完成 · 已存进历史" if result.get("_regenerated") else "分析完成 · 已存进历史"
+        window.show_toast(toast_text, _state, 2000)
         window.clear_image()
     else:
         window.set_mascot("sorry")

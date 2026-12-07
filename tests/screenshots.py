@@ -71,6 +71,55 @@ DEMO = {
 }
 
 
+def states_sheet():
+    """把 assets 里的表情拼成一张对照图，存 docs/mascot-states.png。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    items = [
+        ("mascot-anime.png", "平常", "默认"),
+        ("mascot-greet.png", "打招呼", "刚启动"),
+        ("mascot-think.png", "思考中", "分析中"),
+        ("mascot-happy.png", "高兴", "完成"),
+        ("mascot-smug.png", "得意", "好感高"),
+        ("mascot-worried.png", "担心", "危险高"),
+        ("mascot-sorry.png", "抱歉", "出错"),
+        ("mascot-wink.png", "眨眼", "复制成功"),
+    ]
+    bg = (15, 18, 24)
+    card = (22, 26, 34)
+    text = (230, 233, 239)
+    muted = (138, 146, 163)
+    font = r"C:\Windows\Fonts\msyh.ttc"
+    f_title = ImageFont.truetype(font, 24)
+    f_name = ImageFont.truetype(font, 16)
+    f_desc = ImageFont.truetype(font, 12)
+    cols = 4
+    cell = 190
+    pad = 20
+    rows = (len(items) + cols - 1) // cols
+    W = cols * cell + pad * 2
+    H = 70 + rows * (cell + 46) + pad
+    canvas = Image.new("RGB", (W, H), bg)
+    d = ImageDraw.Draw(canvas)
+    d.text((pad, 22), "吉祥物表情", font=f_title, fill=text)
+    for i, (name, label, desc) in enumerate(items):
+        col = i % cols
+        row = i // cols
+        x = pad + col * cell
+        y = 66 + row * (cell + 46)
+        d.rounded_rectangle([x + 5, y, x + cell - 5, y + cell - 5], radius=12, fill=card)
+        src = os.path.join(APP, "assets", name)
+        if not os.path.exists(src):
+            continue
+        img = Image.open(src).convert("RGBA").resize((160, 160), Image.LANCZOS)
+        canvas.paste(img, (x + 10, y + 5), img)
+        d.text((x + 10, y + cell - 2), label, font=f_name, fill=text)
+        d.text((x + 10, y + cell + 18), desc, font=f_desc, fill=muted)
+    out = os.path.join(DOCS, "mascot-states.png")
+    canvas.save(out)
+    print("[OK] mascot-states.png")
+
+
 def main():
     window = paint(ui.CfWindow(), "main-window.png", (600, 940))
 
@@ -110,6 +159,10 @@ def main():
     dlg_settings.tabs.setCurrentIndex(2)
     app.processEvents()
     paint(dlg_settings, "settings-appearance.png", (750, 850))
+    try:
+        states_sheet()
+    except Exception as exc:
+        print("[FAIL] mascot-states.png", exc)
     print("DONE")
 
 
