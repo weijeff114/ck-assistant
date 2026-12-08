@@ -93,7 +93,9 @@ os.environ["QT_SCALE_FACTOR"] = ("%g" % _ui_scale)
 try:
     import theme as _theme
 
-    _theme.set_font_scale(float(load_config().get("font_scale") or 1.0))
+    _boot_cfg = load_config()
+    _theme.set_font_scale(float(_boot_cfg.get("font_scale") or 1.0))
+    _theme.set_theme(_boot_cfg.get("ui_theme", "midnight"))
 except Exception:
     pass
 

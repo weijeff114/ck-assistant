@@ -45,6 +45,8 @@ DEFAULT_CONFIG = {
     "lorebook_mode": "smart",
     "lorebook_max_chars": 1200,
     "selected_lorebooks": [],
+    "ui_theme": "midnight",
+    "bg_preset": "theme",
     "pet_enabled": True,      # 桌面悬浮小球
     "pet_scale": 1.0,         # 小球大小（0.75 ~ 1.5）
     "pet_pos": [],            # 上次停在屏幕哪儿
@@ -104,6 +106,12 @@ def _repair_config(cfg):
     want_str("current_provider")
     want_str("personal_style")
     want_str("chat_mode")
+    want_str("ui_theme")
+    if cfg["ui_theme"] not in ("midnight", "graphite", "warm", "plum"):
+        cfg["ui_theme"] = defaults.get("ui_theme", "midnight")
+    want_str("bg_preset")
+    if cfg["bg_preset"] not in ("theme", "navy", "graphite", "warm", "black"):
+        cfg["bg_preset"] = defaults.get("bg_preset", "theme")
     want_int("context_length", 0, 50)
     want_int("input_height", 60, 600)
     want_int("lorebook_max_chars", 200, 6000)

@@ -45,13 +45,18 @@ MASCOT_TEXT = {
     "wink": ("已经复制了", "直接粘给对方就行"),
 }
 ICON_PATH = os.path.join(_ASSET_DIR, "app-icon-64.png")
+import theme
 from theme import qss, hi_dpi_pixmap
 
 class BackgroundFrame(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.bg_image = ""
+        self.bg_preset = "theme"
         self.setObjectName("container")
+    def set_preset(self, preset):
+        self.bg_preset = str(preset or "theme")
+        self.update()
     def set_bg_image(self, path):
         self.bg_image = path
         self.update()
@@ -62,7 +67,7 @@ class BackgroundFrame(QFrame):
         path = QPainterPath()
         path.addRoundedRect(rect, 24, 24)
         painter.setClipPath(path)
-        painter.fillRect(rect, QColor(22, 26, 34))
+        painter.fillRect(rect, QColor(theme.colors()['panel']))
         if self.bg_image and os.path.exists(self.bg_image):
             pixmap = QPixmap(self.bg_image)
             if not pixmap.isNull():
@@ -74,9 +79,10 @@ class BackgroundFrame(QFrame):
         painter.setPen(QColor(255, 255, 255, 16))
         painter.drawRoundedRect(rect, 24, 24)
     def draw_gradient(self, painter, rect):
+        top, bottom = theme.bg_gradient(self.bg_preset)
         gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, QColor(24, 28, 37, 255))
-        gradient.setColorAt(1, QColor(16, 19, 25, 255))
+        gradient.setColorAt(0, QColor(top))
+        gradient.setColorAt(1, QColor(bottom))
         painter.fillRect(rect, gradient)
 
 class ProfileDialog(QDialog):
@@ -120,14 +126,22 @@ from ui_settings import SettingsDialog
 class CfWindow(QWidget):
 
     def paintEvent(self, event):
-        """窗口层先铺一层不透明圆角底：子控件之间万一有 1px 缝，也不会透出桌面。"""
+        """手绘一圈柔和阴影（不用 QGraphicsEffect，避免它离屏渲染时丢像素）。
+
+        窗口四周留 14px 透明边；从外向内叠 14 圈半透明黑，越靠里越深，
+        看起来就是容器外面的一层光晕。容器自己再画圆角实底，所以不会再透出桌面。
+        """
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        rect = QRectF(0, 0, self.width(), self.height())
-        path = QPainterPath()
-        path.addRoundedRect(rect, 24, 24)
-        painter.setClipPath(path)
-        painter.fillRect(rect, QColor(22, 26, 34))
+        w, h = self.width(), self.height()
+        margin = 14
+        for i in range(margin, 0, -1):
+            alpha = int(5 + (margin - i) * 1.6)   # 5 → 26
+            path = QPainterPath()
+            path.addRoundedRect(
+                QRectF(i, i + 1, w - 2 * i, h - 2 * i), 24 + i * 0.6, 24 + i * 0.6
+            )
+            painter.fillPath(path, QColor(0, 0, 0, alpha))
     update_signal = pyqtSignal(dict)
     analyze_requested = pyqtSignal()
     regenerate_requested = pyqtSignal(str)
@@ -461,7 +475,7 @@ class CfWindow(QWidget):
         history_layout.addLayout(row_hist)
         main_outer_layout.addWidget(self.history_panel)
 
-        self.apply_background(config.get("background_image", ""))
+        self.apply_background(config.get("background_image", ""), config.get("bg_preset", "theme"))
         self.refresh_provider_combo()
 
     def initTray(self):
@@ -793,7 +807,9 @@ class CfWindow(QWidget):
         btn_close.clicked.connect(dialog.accept)
         layout.addWidget(btn_close)
         dialog.exec_()
-    def apply_background(self, img_path):
+    def apply_background(self, img_path, preset=None):
+        if preset is not None:
+            self.container.set_preset(preset)
         self.container.set_bg_image(img_path)
     def change_chat_mode(self, index):
         config = load_config()
@@ -899,7 +915,7 @@ class CfWindow(QWidget):
             _want_h = int(config.get("input_height", 120) or 120)
             self.input_box.setMinimumHeight(90)
             self.input_box.setMaximumHeight(max(90, _want_h))
-            self.apply_background(config.get("background_image", ""))
+            self.apply_background(config.get("background_image", ""), config.get("bg_preset", "theme"))
             self.refresh_provider_combo()
             self.show_status("配置已保存")
     def _copy_reply(self, btn):

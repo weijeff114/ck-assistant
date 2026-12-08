@@ -1,5 +1,7 @@
 """配色令牌 + 全局样式表 + 位图缩放工具。"""
 
+import re as _re
+
 from PyQt5.QtCore import Qt
 
 
@@ -251,7 +253,147 @@ APP_QSS = APP_QSS.replace("__CHEVRON__", _CHEVRON)
 # 对话框里的标签比正文浅一档
 APP_QSS += "\nQDialog QLabel { color: #8A92A3; }\nQDialog QCheckBox { color: #C9D1E0; }\n"
 
+# ---------------------------------------------------------------- 主题
+# 只换"表层色"：背景、面板、边框、文字、主色。
+# 做法是拿当前深蓝主题的色值当模板，按表做整体替换，样式表本身不用重写。
+
+_THEME_SEED = {
+    "bg_top": "#181C25",
+    "bg_bottom": "#101319",
+    "panel0": "#141821",
+    "panel": "#161A22",
+    "panel2": "#1B2029",
+    "panel3": "#232935",
+    "border": "#262C38",
+    "border2": "#2E3441",
+    "border3": "#3A4252",
+    "text": "#E6E9EF",
+    "text2": "#D5DCEA",
+    "text3": "#C9D1E0",
+    "muted": "#8A92A3",
+    "faint": "#5A6272",
+    "accent": "#5B8CFF",
+    "accent_dark": "#4E7BE6",
+    "accent_light": "#6E9BFF",
+    "accent_soft": "#BFD2FF",
+}
+
+THEMES = {
+    "midnight": dict(_THEME_SEED, label="午夜蓝"),
+    "graphite": dict(
+        _THEME_SEED,
+        label="石墨灰",
+        bg_top="#1B1C1F", bg_bottom="#101113",
+        panel0="#161719", panel="#191A1D", panel2="#1F2024", panel3="#26282C",
+        border="#2C2E33", border2="#34373C", border3="#404349",
+        text="#ECEDEF", text2="#D8DADE", text3="#C6C9CE",
+        muted="#93969C", faint="#61646A",
+        accent="#9AA4B2", accent_dark="#8892A0", accent_light="#AEB7C4", accent_soft="#DDE2E9",
+    ),
+    "warm": dict(
+        _THEME_SEED,
+        label="暖夜",
+        bg_top="#241B16", bg_bottom="#150E0A",
+        panel0="#1D1611", panel="#211913", panel2="#2A2018", panel3="#33261C",
+        border="#3A2C21", border2="#463527", border3="#55412F",
+        text="#F2E8DE", text2="#E2D5C8", text3="#D3C3B2",
+        muted="#A6907C", faint="#6E5B4A",
+        accent="#E08A5C", accent_dark="#C87349", accent_light="#F0A277", accent_soft="#F6D3BC",
+    ),
+    "plum": dict(
+        _THEME_SEED,
+        label="暗紫",
+        bg_top="#211A2A", bg_bottom="#120E18",
+        panel0="#191320", panel="#1C1624", panel2="#241C2E", panel3="#2C2338",
+        border="#332942", border2="#3E3250", border3="#4C3E60",
+        text="#EEE7F5", text2="#DBD2E6", text3="#C9BEDA",
+        muted="#9E92B4", faint="#6A5F7C",
+        accent="#B07CD8", accent_dark="#9765BF", accent_light="#C293E6", accent_soft="#E3CDF4",
+    ),
+}
+
+THEME_ORDER = ["midnight", "graphite", "warm", "plum"]
+_THEME_NAMES = {"午夜蓝": "midnight", "石墨灰": "graphite", "暖夜": "warm", "暗紫": "plum"}
+
+_ACTIVE_THEME = "midnight"
+
+
+def theme_key(value):
+    """接受 key 或中文名，返回合法的主题 key。"""
+    v = str(value or "").strip()
+    if v in THEMES:
+        return v
+    return _THEME_NAMES.get(v, "midnight")
+
+
+def set_theme(value):
+    global _ACTIVE_THEME
+    _ACTIVE_THEME = theme_key(value)
+    return _ACTIVE_THEME
+
+
+def current_theme():
+    return _ACTIVE_THEME
+
+
+def theme_label(key=None):
+    return THEMES[theme_key(key or _ACTIVE_THEME)]["label"]
+
+
+def colors(key=None):
+    """当前主题的表层色（供窗口/背景绘制使用）。"""
+    return THEMES[theme_key(key or _ACTIVE_THEME)]
+
+
+def _theme_map(target):
+    """把深蓝主题的色值映射到目标主题。"""
+    t = THEMES[theme_key(target)]
+    out = {}
+    for k, old in _THEME_SEED.items():
+        new = t.get(k, old)
+        if new.lower() != old.lower():
+            out[old.lower()] = new
+    return out
+
+
+_BG_PRESETS = {
+    "theme": ("跟随主题", None, None),
+    "navy": ("深蓝", "#0E1626", "#070B12"),
+    "graphite": ("石墨", "#17181B", "#0B0C0E"),
+    "warm": ("暖夜", "#251A12", "#120C08"),
+    "black": ("纯黑", "#0A0A0B", "#000000"),
+}
+
+
+def bg_keys():
+    return list(_BG_PRESETS.keys())
+
+
+def bg_label(key):
+    return _BG_PRESETS.get(str(key or "theme"), _BG_PRESETS["theme"])[0]
+
+
+def bg_gradient(preset="theme", key=None):
+    """返回 (顶部色, 底部色)。"""
+    preset = str(preset or "theme")
+    top, bottom = _BG_PRESETS.get(preset, (None, None, None))[1:3]
+    if not top:
+        t = colors(key)
+        top, bottom = t["bg_top"], t["bg_bottom"]
+    return top, bottom
+
+
 _FONT_SCALE = 1.0
+
+
+def _apply_theme(sheet, key=None):
+    """按主题替换色值（先长后短，避免 #181C25 被 #181C2 之类的片段误伤）。"""
+    mp = _theme_map(key or _ACTIVE_THEME)
+    if not mp:
+        return sheet
+    for old_hex in sorted(mp, key=len, reverse=True):
+        sheet = _re.sub(_re.escape(old_hex), mp[old_hex], sheet, flags=_re.IGNORECASE)
+    return sheet
 
 
 def build_qss(font_scale=1.0):
@@ -266,7 +408,7 @@ def build_qss(font_scale=1.0):
     def _sub(m):
         return "font-size: %dpx" % max(9, int(round(int(m.group(1)) * fs)))
 
-    return _re.sub(r"font-size:\s*(\d+)px", _sub, APP_QSS)
+    return _apply_theme(_re.sub(r"font-size:\s*(\d+)px", _sub, APP_QSS))
 
 
 def set_font_scale(font_scale):

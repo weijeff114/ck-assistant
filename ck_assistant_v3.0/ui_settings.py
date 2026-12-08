@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QPushButton, QVBoxLayout,
 from PyQt5.QtCore import Qt
 from engine import (load_config, save_config, DEFAULT_CONFIG, extract_style_from_sample,
                     probe_provider)
+import theme
 from theme import qss, hi_dpi_pixmap, restyle_all, set_font_scale
 
 class SettingsDialog(QDialog):
@@ -129,6 +130,30 @@ class SettingsDialog(QDialog):
         appearance_layout = QVBoxLayout(appearance_tab)
         appearance_layout.setContentsMargins(20, 20, 20, 20)
         appearance_layout.setSpacing(15)
+        row_theme = QHBoxLayout()
+        theme_label = QLabel("界面主题")
+        theme_label.setObjectName("fieldLabel")
+        self.theme_combo = QComboBox()
+        for key in theme.THEME_ORDER:
+            self.theme_combo.addItem(theme.THEMES[key]["label"], key)
+        idx = self.theme_combo.findData(theme.theme_key(self.config.get("ui_theme", "midnight")))
+        self.theme_combo.setCurrentIndex(max(0, idx))
+        self.theme_combo.currentIndexChanged.connect(self.apply_theme_preview)
+        row_theme.addWidget(theme_label)
+        row_theme.addWidget(self.theme_combo, 1)
+
+        bg_label2 = QLabel("默认背景")
+        bg_label2.setObjectName("fieldLabel")
+        self.bg_combo = QComboBox()
+        for key in theme.bg_keys():
+            self.bg_combo.addItem(theme.bg_label(key), key)
+        idx2 = self.bg_combo.findData(str(self.config.get("bg_preset", "theme")))
+        self.bg_combo.setCurrentIndex(max(0, idx2))
+        self.bg_combo.currentIndexChanged.connect(self.apply_theme_preview)
+        row_theme.addWidget(bg_label2)
+        row_theme.addWidget(self.bg_combo, 1)
+        appearance_layout.addLayout(row_theme)
+
         self.bg_label = QLabel(f"当前背景：{self.config.get('background_image') or '默认(无)'}")
         self.bg_label.setWordWrap(True)
         appearance_layout.addWidget(self.bg_label)
@@ -554,6 +579,21 @@ class SettingsDialog(QDialog):
     def update_context_label(self, value):
         self.context_label.setText(f"当前记忆轮数：{value} 轮")
         self.context_label.setObjectName("muted")
+    def apply_theme_preview(self):
+        """下拉一变就预览：主题换样式表，背景换预设。"""
+        try:
+            key = self.theme_combo.currentData() or "midnight"
+            theme.set_theme(key)
+            restyle_all()
+            win = self.parent()
+            while win is not None and not hasattr(win, "container"):
+                win = win.parent()
+            if win is not None:
+                win.apply_background(self.config.get("background_image", ""),
+                                     self.bg_combo.currentData() or "theme")
+        except Exception:
+            pass
+
     def choose_bg(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "选择背景图片", "", "Images (*.png *.jpg *.jpeg *.bmp)")
         if file_path:
@@ -607,6 +647,8 @@ class SettingsDialog(QDialog):
         except Exception:
             pass
         self.config["font_scale"] = self.font_scale_slider.value() / 100.0
+        self.config["ui_theme"] = self.theme_combo.currentData() or "midnight"
+        self.config["bg_preset"] = self.bg_combo.currentData() or "theme"
         profiles = {}
         for row in range(self.session_table.rowCount()):
             s_name = self.session_table.item(row, 0).text()
